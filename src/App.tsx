@@ -1690,6 +1690,17 @@ export default function App() {
         <button type="button" onClick={() => setActiveTab('blog')} aria-current={activeTab === 'blog' ? 'page' : undefined} data-testid="nav-blog-mobile" className={'min-h-[44px] flex flex-col items-center justify-center cursor-pointer ' + (activeTab === 'blog' ? 'text-[#238852]' : 'text-neutral-400 hover:text-white')}><BookOpen className="h-5 w-5"/><span className="text-[10px] font-medium mt-0.5">Blog</span></button>
         <button
           type="button"
+          onClick={() => setIsCreateModalOpen(true)}
+          aria-label="Criar Novo Post"
+          className="min-h-[44px] flex flex-col items-center justify-center text-white cursor-pointer"
+        >
+          <div className="robur-btn-glow h-9 w-9 rounded-md bg-[#238852] flex items-center justify-center">
+            <PlusSquare className="h-5 w-5 text-white" />
+          </div>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab('tatame')}
           data-testid="nav-checkin-mobile"
           className={`min-h-[44px] flex flex-col items-center justify-center cursor-pointer ${
@@ -1700,17 +1711,6 @@ export default function App() {
         >
           <Calendar className="h-5 w-5" />
           <span className="text-[10px] font-medium mt-0.5">Check-in</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setIsCreateModalOpen(true)}
-          aria-label="Criar Novo Post"
-          className="min-h-[44px] flex flex-col items-center justify-center text-white cursor-pointer"
-        >
-          <div className="robur-btn-glow h-9 w-9 rounded-md bg-[#238852] flex items-center justify-center">
-            <PlusSquare className="h-5 w-5 text-white" />
-          </div>
         </button>
 
         <button
