@@ -142,7 +142,14 @@ export const RoburPortugalAcademyView: React.FC<RoburPortugalAcademyViewProps> =
               <div className="space-y-4 p-4 sm:p-5">
                 <div className="flex items-center gap-3 rounded-xl border border-emerald-900/60 bg-emerald-950/25 p-3">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-emerald-700 bg-emerald-900/50 text-emerald-300"><GraduationCap className="h-5 w-5" /></div>
-                  <div className="min-w-0"><p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Professor responsável</p><p className="mt-1 font-bold text-white">Prof. {location.professor}</p></div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Professor responsável</p>
+                    <p className="mt-1 font-bold text-white">Prof. {location.professor}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2" aria-label="Faixa preta de Jiu-Jitsu">
+                      <BjjBeltVisual belt="Preta" stripes={0} size="xs" showTextLabel={false} />
+                      <span className="text-xs font-semibold text-neutral-300">Faixa preta</span>
+                    </div>
+                  </div>
                   {location.registeredUnit === currentAthleteUnit && <span className="ml-auto shrink-0 rounded-full border border-emerald-700 bg-emerald-950 px-2 py-1 text-[10px] font-bold text-emerald-200">Sua sede</span>}
                 </div>
                 <div className="flex gap-3 text-sm">
