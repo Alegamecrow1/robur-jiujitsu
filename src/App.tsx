@@ -165,7 +165,7 @@ export default function App() {
   const [introReady, setIntroReady] = useState(() => typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('autostart') === '1' || window.matchMedia('(prefers-reduced-motion: reduce)').matches));
   useEffect(() => {
     if (introReady) return;
-    const timer = window.setTimeout(() => setIntroReady(true), 1200);
+    const timer = window.setTimeout(() => setIntroReady(true), 1800);
     return () => window.clearTimeout(timer);
   }, [introReady]);
   const [authError, setAuthError] = useState('');

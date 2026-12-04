@@ -278,3 +278,25 @@ body{background:var(--robur-bg);color:var(--robur-text);font-family:'Plus Jakart
 .robur-launch-reference{padding:0!important;background:#020e09!important}
 .robur-launch-reference-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;display:block}
 @media(max-width:767px) and (orientation:portrait){.robur-launch-reference-image{object-fit:contain}}
+
+/* Robur reference splash: animate each actual dot in place, without moving the logo. */
+.robur-launch-animated{padding:0!important;background:radial-gradient(ellipse at 50% 43%,#076039 0%,#043a25 29%,#021f15 55%,#010d09 86%)!important}
+.robur-launch-artwork-frame{position:absolute;width:min(100vw,56.31068dvh);height:auto;aspect-ratio:928/1648;inset:50% auto auto 50%;transform:translate(-50%,-50%);overflow:hidden;pointer-events:none}
+.robur-launch-artwork-frame .robur-launch-reference-image{width:100%;height:100%;object-fit:contain}
+.robur-launch-artwork-dot{position:absolute;inset:0;background:url('/assets/robur-opening.png') center/100% 100% no-repeat;mask-image:radial-gradient(ellipse 2.9% 1.65% at var(--dot-x) 77.02%,#000 32%,#000 58%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse 2.9% 1.65% at var(--dot-x) 77.02%,#000 32%,#000 58%,transparent 100%);animation:robur-artwork-dot-cycle 1.35s ease-in-out infinite;pointer-events:none}
+.robur-launch-artwork-dot-1{--dot-x:45.25%;animation-delay:0s}
+.robur-launch-artwork-dot-2{--dot-x:50%;animation-delay:.18s}
+.robur-launch-artwork-dot-3{--dot-x:54.73%;animation-delay:.36s}
+@keyframes robur-artwork-dot-cycle{0%,65%,100%{filter:brightness(.38)}25%,40%{filter:brightness(1.65) saturate(1.2)}}
+.robur-launch-fallback{position:relative;width:min(100vw,56.31068dvh);aspect-ratio:928/1648;display:block}
+.robur-launch-fallback-logo{position:absolute;left:50%;top:42.7%;transform:translate(-50%,-50%);width:66%;height:46%;display:grid;place-items:center;filter:drop-shadow(0 0 17px #23ff8066) drop-shadow(0 0 30px #10ba6270)}
+.robur-launch-fallback-logo>div,.robur-launch-fallback-logo>div>div,.robur-launch-fallback-logo>div>div>div{width:100%!important;height:100%!important;max-width:100%!important}
+.robur-launch-fallback-logo img{transform:none!important;object-fit:contain!important}
+.robur-launch-fallback-loader{position:absolute;top:76.25%;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:clamp(14px,2.4dvh,34px)}
+.robur-launch-three-dots{display:flex;align-items:center;gap:clamp(10px,1.55dvh,24px)}
+.robur-launch-three-dots i{display:block;width:clamp(7px,1.1dvh,17px);aspect-ratio:1;border-radius:100%;background:#7be3a4;box-shadow:0 0 10px #31ee8280;animation:robur-reference-dot 1.35s ease-in-out infinite}
+.robur-launch-three-dots i:nth-child(2){animation-delay:.18s}
+.robur-launch-three-dots i:nth-child(3){animation-delay:.36s}
+.robur-launch-fallback-label{font-size:clamp(13px,1.95dvh,32px);font-weight:400;letter-spacing:.065em;color:#f1f5ef}
+@keyframes robur-reference-dot{0%,65%,100%{opacity:.55;transform:scale(.9);box-shadow:0 0 7px #31ee8266;background:#7be3a4}25%,40%{opacity:1;transform:scale(1.18);box-shadow:0 0 15px #32ff9f,0 0 27px #32ff9f88;background:#f0fff3}}
+@media(prefers-reduced-motion:reduce){.robur-launch-artwork-dot,.robur-launch-three-dots i{animation:none!important}}

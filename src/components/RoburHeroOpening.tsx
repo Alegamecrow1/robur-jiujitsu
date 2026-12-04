@@ -12,43 +12,29 @@ import {
   Users,
 } from 'lucide-react';
 
-/** One responsive opening shared by guests and authenticated athletes. */
+/** Loading animation uses actual auth readiness; artwork retains its original proportions. */
 export const RoburOpeningSplashOverlay: React.FC<{
   ready?: boolean;
   onComplete?: () => void;
-}> = ({ ready = false, onComplete }) => {
+}> = ({ ready = false }) => {
   const [hasArtwork, setHasArtwork] = useState(false);
   return (
-  <div className={'robur-launch' + (hasArtwork ? ' robur-launch-reference' : '')} aria-label="Abertura Robur Jiu Jitsu">
-    <img src="/assets/robur-opening.png" className="robur-launch-reference-image" alt="Robur Jiu Jitsu — Carregando..." onLoad={() => setHasArtwork(true)} onError={() => setHasArtwork(false)} style={{visibility:hasArtwork?'visible':'hidden'}} fetchPriority="high"/>
-    {hasArtwork && <span role="status" className="sr-only">{ready?'Pronto':'Carregando...'}</span>}
-    {!hasArtwork && <>
-    <div className="robur-launch-grain" aria-hidden="true"/>
-    <svg className="robur-launch-waves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="launch-wave" x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#071a11" stopOpacity="0"/>
-          <stop offset=".52" stopColor="#16874a" stopOpacity=".52"/>
-          <stop offset="1" stopColor="#64d794" stopOpacity=".14"/>
-        </linearGradient>
-      </defs>
-      <path d="M0 752 C320 780 490 935 885 849 S1380 683 1600 730 V900 H0Z" fill="url(#launch-wave)"/>
-      <path d="M0 752 C320 780 490 935 885 849 S1380 683 1600 730" stroke="#51c483" strokeOpacity=".5" strokeWidth="2" fill="none"/>
-      <path d="M1130 335 C1300 208 1430 120 1600 76 L1600 250 C1410 221 1270 275 1130 335Z" fill="url(#launch-wave)"/>
-    </svg>
-    <div className="robur-launch-content">
-      <div className="robur-launch-logo">
-        <RoburLogo size="hero" animated={false}/>
+    <div className={'robur-launch robur-launch-animated' + (hasArtwork ? ' robur-launch-reference' : '')} aria-label="Abertura Robur Jiu Jitsu" aria-busy={!ready}>
+      <div className="robur-launch-artwork-frame" style={{visibility:hasArtwork?'visible':'hidden'}} aria-hidden="true">
+        <img src="/assets/robur-opening.png" className="robur-launch-reference-image" alt="" onLoad={() => setHasArtwork(true)} onError={() => setHasArtwork(false)} fetchPriority="high"/>
+        <div className="robur-launch-artwork-dot robur-launch-artwork-dot-1"/>
+        <div className="robur-launch-artwork-dot robur-launch-artwork-dot-2"/>
+        <div className="robur-launch-artwork-dot robur-launch-artwork-dot-3"/>
       </div>
-      <div className="robur-launch-loading" role="status" aria-live="polite">
-        <span className="robur-launch-label">{ready ? 'PRONTO' : 'CARREGANDO...'}</span>
-        <div className={'robur-launch-track' + (ready ? ' is-ready' : '')} aria-hidden="true"><span/></div>
-        <div className="robur-launch-dots" aria-hidden="true"><i/><i/><i/></div>
-        <span className="robur-launch-note">{ready ? 'Bem-vindo ao tatame.' : 'Preparando sua experiência Robur'}</span>
-      </div>
+      {!hasArtwork && <div className="robur-launch-fallback" aria-hidden="true">
+        <div className="robur-launch-fallback-logo"><RoburLogo size="hero" animated={false}/></div>
+        <div className="robur-launch-fallback-loader">
+          <div className="robur-launch-three-dots"><i/><i/><i/></div>
+          <div className="robur-launch-fallback-label">Carregando...</div>
+        </div>
+      </div>}
+      <span role="status" className="sr-only">{ready?'Pronto':'Carregando...'}</span>
     </div>
-    </>}
-  </div>
   );
 };
 
