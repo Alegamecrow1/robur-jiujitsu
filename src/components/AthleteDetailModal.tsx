@@ -46,8 +46,8 @@ interface AthleteDetailModalProps {
       isAdmin?: boolean;
       name?: string;
     }
-  ) => void;
-  onAdminDeleteAthlete?: (targetAthleteId: string) => void;
+  ) => Promise<void>;
+  onAdminDeleteAthlete?: (targetAthleteId: string) => Promise<void>;
 }
 
 export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
@@ -60,6 +60,8 @@ export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
   onAdminDeleteAthlete,
 }) => {
   const [feedbackMsg, setFeedbackMsg] = useState<string>('');
+  const [busy,setBusy]=useState(false);
+  const runAdmin=async(action:()=>Promise<void>,message:string)=>{setBusy(true);setFeedbackMsg('Salvando no Firebase…');try{await action();setFeedbackMsg(message);}catch(e){setFeedbackMsg(e instanceof Error?e.message:'Não foi possível salvar. Confira as permissões.');}finally{setBusy(false)}};
 
   const gradFacts = getOfficialIbjjfGraduationFacts(
     athlete.belt,
@@ -184,16 +186,13 @@ export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
                       >
                         Mudar Faixa
                       </label>
-                      <select
+                      <select disabled={busy}
                         id={`modal-belt-${athlete.id}`}
                         aria-label={`Mudar faixa de ${athlete.name}`}
                         value={athlete.belt}
                         onChange={(e) => {
                           const nextBelt = e.target.value as BeltColor;
-                          onAdminUpdateAthlete(athlete.id, { belt: nextBelt });
-                          setFeedbackMsg(
-                            `Faixa de @${athlete.handle} alterada para Faixa ${nextBelt}!`
-                          );
+                          void runAdmin(()=>onAdminUpdateAthlete(athlete.id,{belt:nextBelt}), 'Faixa atualizada no Firebase.');
                         }}
                         className="w-full rounded bg-[#141414] border border-white/20 px-2.5 py-1.5 text-xs text-white focus:border-[#238852] focus:outline-none"
                       >
@@ -212,7 +211,7 @@ export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
                       >
                         Mudar Graus (0-4)
                       </label>
-                      <select
+                      <select disabled={busy}
                         id={`modal-stripes-${athlete.id}`}
                         aria-label={`Mudar graus de ${athlete.name}`}
                         value={athlete.stripes}
@@ -220,12 +219,7 @@ export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
                           const nextStripes = Number(
                             e.target.value
                           ) as BeltStripes;
-                          onAdminUpdateAthlete(athlete.id, {
-                            stripes: nextStripes,
-                          });
-                          setFeedbackMsg(
-                            `Graus de @${athlete.handle} alterados para ${nextStripes}º Grau!`
-                          );
+                          void runAdmin(()=>onAdminUpdateAthlete(athlete.id,{stripes:nextStripes}), 'Graus atualizados no Firebase.');
                         }}
                         className="w-full rounded bg-[#141414] border border-white/20 px-2.5 py-1.5 text-xs text-white focus:border-[#238852] focus:outline-none"
                       >
@@ -258,11 +252,9 @@ export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
                       {!targetIsAdmin ? (
                         <button
                           type="button"
+                          disabled={busy}
                           onClick={() => {
-                            onAdminUpdateAthlete(athlete.id, { isAdmin: true });
-                            setFeedbackMsg(
-                              `@${athlete.handle} foi promovido a ADM!`
-                            );
+                            void runAdmin(()=>onAdminUpdateAthlete(athlete.id,{isAdmin:true}), 'Administrador autorizado no Firebase.');
                           }}
                           className="robur-btn-glow min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#238852] hover:bg-[#165B36] text-xs font-bold text-white transition-all cursor-pointer"
                         >
@@ -273,12 +265,7 @@ export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            onAdminUpdateAthlete(athlete.id, {
-                              isAdmin: false,
-                            });
-                            setFeedbackMsg(
-                              `@${athlete.handle} foi retirado de ADM por Alessandro Martins.`
-                            );
+                            void runAdmin(()=>onAdminUpdateAthlete(athlete.id,{isAdmin:false}), 'Permissão administrativa removida no Firebase.');
                           }}
                           className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-amber-950/80 hover:bg-amber-900 border border-amber-500/50 text-xs font-bold text-amber-200 transition-colors cursor-pointer"
                         >
@@ -298,8 +285,7 @@ export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            onAdminDeleteAthlete(athlete.id);
-                            onClose();
+                            if(window.confirm('Remover o perfil deste atleta?')) void runAdmin(async()=>{await onAdminDeleteAthlete(athlete.id);onClose()}, 'Perfil removido.');
                           }}
                           aria-label={`Excluir conta de ${athlete.name}`}
                           className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-xs font-bold text-rose-200 transition-colors cursor-pointer"

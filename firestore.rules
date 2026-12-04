@@ -22,6 +22,11 @@ service cloud.firestore {
           exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
+    function targetIsPrincipal(uid) {
+      return exists(/databases/$(database)/documents/users_private/$(uid)) &&
+        get(/databases/$(database)/documents/users_private/$(uid)).data.email == "alemqsantos@gmail.com";
+    }
+
     function isValidUnit(unit) {
       return unit in ["Robur Portugal", "Sede Vila Laura - Salvador"];
     }
@@ -209,7 +214,8 @@ service cloud.firestore {
 
     match /admins/{uid} {
       allow read: if isAuthenticated();
-      allow create, update: if isSuperAdmin() && isValidAdminUser(request.resource.data) && request.resource.data.uid == uid;
+      allow create: if isAdmin() && isValidAdminUser(request.resource.data) && request.resource.data.uid == uid && request.resource.data.promotedByUid == request.auth.uid;
+      allow update: if isSuperAdmin() && isValidAdminUser(request.resource.data) && request.resource.data.uid == uid;
       allow delete: if isSuperAdmin();
     }
 
@@ -226,8 +232,9 @@ service cloud.firestore {
       allow update: if isAuthenticated() &&
         isValidAthletePublic(request.resource.data) &&
         request.resource.data.id == resource.data.id &&
+        request.resource.data.uid == resource.data.uid &&
         (
-          isAdmin() ||
+          (isAdmin() && (isSuperAdmin() || !targetIsPrincipal(resource.data.uid)) && (request.resource.data.get("isAdmin", false) == resource.data.get("isAdmin", false) || isSuperAdmin() || (request.resource.data.get("isAdmin", false) == true && existsAfter(/databases/$(database)/documents/admins/$(resource.data.uid))))) ||
           (
             resource.data.uid == request.auth.uid &&
             request.resource.data.uid == resource.data.uid &&
@@ -235,17 +242,17 @@ service cloud.firestore {
             request.resource.data.get("isAdmin", false) == resource.data.get("isAdmin", false)
           )
         );
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() && !targetIsPrincipal(resource.data.uid) && (isSuperAdmin() || !exists(/databases/$(database)/documents/admins/$(resource.data.uid)));
     }
 
     match /users_private/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if (isOwner(uid) || isAdmin()) &&
         isValidUserPrivate(request.resource.data) &&
-        request.resource.data.uid == uid;
+        request.resource.data.uid == uid && (isAdmin() || request.resource.data.email == request.auth.token.email);
       allow update: if (isOwner(uid) || isAdmin()) &&
         isValidUserPrivate(request.resource.data) &&
-        request.resource.data.uid == resource.data.uid;
+        request.resource.data.uid == resource.data.uid && (isSuperAdmin() || (!targetIsPrincipal(uid) || isOwner(uid))) && (isOwner(uid) ? request.resource.data.email == request.auth.token.email : request.resource.data.email == resource.data.email);
       allow delete: if isSuperAdmin();
     }
 

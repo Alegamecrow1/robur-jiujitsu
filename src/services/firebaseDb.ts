@@ -27,7 +27,7 @@ import {
   TrainingClassSession,
 } from '../types/robur';
 import type { User } from 'firebase/auth';
-import { getSessionTurmaCategory, ageCategoryFromBirthDate, beltsForBirthDate, getAcademyClock } from '../utils/socialLogic';
+import { getSessionTurmaCategory, ageCategoryFromBirthDate, beltsForBirthDate, getAcademyClock, computeVisibleAthleteRole, PRIMARY_ADMIN_NAME } from '../utils/socialLogic';
 
 let cachedDb: Firestore | null = null;
 
@@ -157,6 +157,12 @@ export async function loadAuthenticatedAthlete(user: User): Promise<AthleteProfi
   const d = profile.data();
   if (!d || d.uid !== user.uid) throw new Error('Perfil não autorizado.');
   const privileges = await verifiedPrivileges(user);
+  const principalBelt = privileges.isPrimaryAdmin && beltsForBirthDate(privateProfile.data()?.birthDate || '', getAcademyClock(d.unit)).includes('Preta');
+  if (privileges.isPrimaryAdmin && (d.name !== PRIMARY_ADMIN_NAME || !d.isAdmin || (principalBelt && d.belt !== 'Preta'))) {
+    const belt = principalBelt ? 'Preta' : d.belt;
+    await setDoc(doc(db, 'athletes_public', profile.id), {name:PRIMARY_ADMIN_NAME, belt, role:computeVisibleAthleteRole(belt,true),isAdmin:true,updatedAt:new Date().toISOString()}, {merge:true});
+    d.name=PRIMARY_ADMIN_NAME;d.belt=belt;d.role=computeVisibleAthleteRole(belt,true);d.isAdmin=true;
+  }
   return {
     id: profile.id, name: d.name, handle: d.handle, email: user.email || '',
     role: d.role || 'Atleta', avatar: d.avatar || '', belt: d.belt, stripes: d.stripes,
@@ -182,17 +188,19 @@ export async function registerAuthenticatedAthlete(user: User, athlete: AthleteP
   if (existing) {
     if ((existing.trainingClass === 'Adulta' || existing.trainingClass === 'Juvenil') && existing.birthDate && existing.ageCategory) return existing;
     const trainingClass = existing.trainingClass === 'Adulta' || existing.trainingClass === 'Juvenil' ? existing.trainingClass : athlete.trainingClass;
-    const profile: AthleteProfile = { ...existing, trainingClass, birthDate, ageCategory, belt: athlete.belt, stripes: athlete.stripes, turmaCategory: trainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil' };
+    const belt = existing.isPrimaryAdmin && beltsForBirthDate(birthDate,getAcademyClock(existing.unit)).includes('Preta') ? 'Preta' : athlete.belt;
+    const profile: AthleteProfile = { ...existing, trainingClass, birthDate, ageCategory, belt, role:computeVisibleAthleteRole(belt,Boolean(existing.isAdmin)), stripes: athlete.stripes, turmaCategory: trainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil' };
     const updatedAt = new Date().toISOString();
     const batch = writeBatch(db);
     batch.set(doc(db, 'users_private', user.uid), { uid: user.uid, email: user.email, athleteId: existing.id, isGmailVerified: true, trainingClass: profile.trainingClass, birthDate, ageCategory, updatedAt }, { merge: true });
-    batch.update(doc(db, 'athletes_public', existing.id), {belt:profile.belt,stripes:profile.stripes,updatedAt});
+    batch.update(doc(db, 'athletes_public', existing.id), {belt:profile.belt,stripes:profile.stripes,role:profile.role,updatedAt});
     await batch.commit();
     return profile;
   }
   const privileges = await verifiedPrivileges(user);
   const profile: AthleteProfile = { ...athlete, id: user.uid, email: user.email || '',
     isGmailVerified: true, gmailVerificationCode: undefined, ...privileges };
+  if(privileges.isPrimaryAdmin){ profile.name=PRIMARY_ADMIN_NAME; if(beltsForBirthDate(birthDate,getAcademyClock(profile.unit)).includes('Preta')) profile.belt='Preta'; profile.role=computeVisibleAthleteRole(profile.belt,true); }
   const batch = writeBatch(db);
   const updatedAt = new Date().toISOString();
   batch.set(doc(db, 'athletes_public', user.uid), {
@@ -256,6 +264,33 @@ export async function syncAthletePublicToFirestore(
       handleFirestoreError(err, OperationType.WRITE, privatePath);
     }
   }
+}
+
+/** Admin edits are acknowledged by Firestore before the interface reports success. */
+export async function saveAdministrativeAthleteUpdate(athleteId:string, updates:Partial<Pick<AthleteProfile,'belt'|'stripes'|'unit'|'isAdmin'|'name'>>):Promise<void>{
+  const db=getDb(),user=auth.currentUser;
+  if(!db||!user)throw new Error('Entre novamente.');
+  const privileges=await verifiedPrivileges(user);
+  if(!privileges.isAdmin)throw new Error('Permissão administrativa necessária.');
+  const ref=doc(db,'athletes_public',athleteId);
+  const target=await getDocFromServer(ref);
+  const d=target.data();
+  if(!d||typeof d.uid!=='string')throw new Error('Atleta não encontrado.');
+  const privateTarget=await getDocFromServer(doc(db,'users_private',d.uid));
+  const targetPrimary=privateTarget.data()?.email?.toLowerCase()===PRIMARY_ADMIN_EMAIL;
+  if(targetPrimary&&!privileges.isPrimaryAdmin)throw new Error('Administrador principal protegido.');
+  if(targetPrimary&&updates.isAdmin===false)throw new Error('O administrador principal não pode perder o cargo.');
+  const belt=updates.belt??d.belt;
+  if(updates.belt!==undefined&&privateTarget.data()?.birthDate&&!beltsForBirthDate(privateTarget.data()?.birthDate,getAcademyClock(d.unit)).includes(belt))throw new Error('Faixa incompatível com a idade do atleta.');
+  const grant=doc(db,'admins',d.uid);
+  const grantSnapshot=await getDocFromServer(grant);
+  const nextAdmin=targetPrimary|| (updates.isAdmin??grantSnapshot.exists());
+  if(updates.isAdmin===false&&!privileges.isPrimaryAdmin)throw new Error('Somente Alessandro Martins pode retirar administradores.');
+  const batch=writeBatch(db);
+  if(updates.isAdmin===true&&!targetPrimary&&!grantSnapshot.exists())batch.set(grant,{uid:d.uid,handle:d.handle,promotedByUid:user.uid,createdAt:new Date().toISOString()});
+  if(updates.isAdmin===false&&grantSnapshot.exists())batch.delete(grant);
+  batch.update(ref,{name:updates.name??d.name,belt,stripes:updates.stripes??d.stripes,unit:updates.unit??d.unit,isAdmin:nextAdmin,role:computeVisibleAthleteRole(belt,nextAdmin),updatedAt:new Date().toISOString()});
+  await batch.commit();
 }
 
 export async function deleteAthletePublicFromFirestore(

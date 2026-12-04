@@ -70,6 +70,7 @@ import { RoburHeroOpening, RoburOpeningSplashOverlay } from './components/RoburH
 import { auth, initAuth, logoutGoogle } from './services/gmailAuth';
 import {
   deleteAthletePublicFromFirestore,
+  saveAdministrativeAthleteUpdate,
   deleteFeedPostFromFirestore,
   deleteScheduleSessionFromFirestore,
   mergeRemoteAthletesIntoAccounts,
@@ -876,7 +877,7 @@ export default function App() {
   };
 
   // Admin handlers for Alessandro Martins and authorized Administrators
-  const handleAdminUpdateAthlete = (
+  const handleAdminUpdateAthlete = async (
     targetAthleteId: string,
     updates: {
       belt?: BeltColor;
@@ -892,8 +893,9 @@ export default function App() {
       targetAthleteId,
       updates
     );
-    if (!result.ok) return;
-    setRegisteredAccounts(result.accounts);
+    if (!result.ok) throw new Error(result.error || 'Alteração não permitida.');
+    await saveAdministrativeAthleteUpdate(targetAthleteId, updates);
+    setRegisteredAccounts(prev => adminUpdateAthleteAccount(prev,currentAthlete,targetAthleteId,updates).accounts);
 
     const updatedAccount = result.accounts.find(
       (a) => a.athlete.id === targetAthleteId
@@ -948,17 +950,16 @@ export default function App() {
     );
   };
 
-  const handleAdminDeleteAthlete = (targetAthleteId: string) => {
+  const handleAdminDeleteAthlete = async (targetAthleteId: string) => {
     const result = adminDeleteAthleteAccount(
       registeredAccounts,
       currentAthlete,
       targetAthleteId
     );
-    if (!result.ok) return;
-    setRegisteredAccounts(result.accounts);
-    if (auth.currentUser) {
-      deleteAthletePublicFromFirestore(targetAthleteId).catch(() => {});
-    }
+    if (!result.ok) throw new Error(result.error || 'Exclusão não permitida.');
+    if (!auth.currentUser) throw new Error('Entre novamente.');
+    await deleteAthletePublicFromFirestore(targetAthleteId);
+    setRegisteredAccounts(prev => prev.filter(a=>a.athlete.id!==targetAthleteId));
     setPosts((prev) => prev.filter((p) => p.athleteId !== targetAthleteId));
     setStories((prev) => prev.filter((s) => s.athleteId !== targetAthleteId));
     setConversations((prev) =>
