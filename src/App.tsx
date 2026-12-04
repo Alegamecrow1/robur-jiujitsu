@@ -59,6 +59,7 @@ import { FeedPostCard } from './components/FeedPostCard';
 import { CreatePostModal } from './components/CreatePostModal';
 import { TatameScheduleView } from './components/TatameScheduleView';
 import { CheckInDashboard } from './components/CheckInDashboard';
+import { RoburBlogView } from './components/RoburBlogView';
 import { DirectChatView } from './components/DirectChatView';
 import { ProfileView } from './components/ProfileView';
 import { AthleteDetailModal } from './components/AthleteDetailModal';
@@ -84,6 +85,7 @@ import {
 } from './services/firebaseDb';
 import {
   Award,
+  BookOpen,
   Calendar,
   Camera,
   Flame,
@@ -1015,7 +1017,7 @@ export default function App() {
         {/* Zone 2: 5 Single-Line Navigation Links */}
         <nav
           aria-label="Navegação Principal"
-          className="hidden md:flex items-center gap-6 text-sm font-medium text-neutral-300"
+          className="hidden lg:flex items-center gap-4 xl:gap-6 text-sm font-medium text-neutral-300"
         >
           <button
             type="button"
@@ -1040,6 +1042,7 @@ export default function App() {
           >
             Explorar &amp; Unidades
           </button>
+          <button type="button" onClick={() => setActiveTab('blog')} aria-current={activeTab === 'blog' ? 'page' : undefined} data-testid="nav-blog-desktop" className={activeTab === 'blog' ? 'text-white underline decoration-[#238852] decoration-2 underline-offset-8' : 'hover:text-white transition-colors'}>Blog</button>
           <button
             type="button"
             onClick={() => setActiveTab('tatame')}
@@ -1217,6 +1220,7 @@ export default function App() {
                 <span>Explorar &amp; Membros ({allCommunityAthletes.length})</span>
               </button>
 
+              <button type="button" onClick={() => setActiveTab('blog')} aria-current={activeTab === 'blog' ? 'page' : undefined} className={'w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-md text-sm font-semibold transition-all cursor-pointer ' + (activeTab === 'blog' ? 'robur-btn-glow bg-[#238852] text-white' : 'text-neutral-300 hover:bg-white/5 hover:text-white')}><BookOpen className="h-4.5 w-4.5"/><span>Blog oficial</span></button>
               <button
                 type="button"
                 onClick={() => setActiveTab('tatame')}
@@ -1531,6 +1535,8 @@ export default function App() {
             </div>
           )}
 
+          {activeTab === 'blog' && <RoburBlogView />}
+
           {activeTab === 'tatame' && (
             <CheckInDashboard
               sessions={visibleScheduleSessions}
@@ -1767,7 +1773,7 @@ export default function App() {
       {/* Fixed Bottom Navigation Bar for Mobile (Instagram Mobile Layout with Dedicated Check-in Tab) */}
       <nav
         aria-label="Navegação Móvel Inferior"
-        className="robur-mobile-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 h-15 bg-[#0B0B0B]/95 backdrop-blur-md border-t border-white/15 grid grid-cols-6 items-center px-1.5"
+        className="robur-mobile-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 h-15 bg-[#0B0B0B]/95 backdrop-blur-md border-t border-white/15 grid grid-cols-7 items-center px-0.5"
       >
         <button
           type="button"
@@ -1793,6 +1799,7 @@ export default function App() {
           <span className="text-[10px] font-medium mt-0.5">Explorar</span>
         </button>
 
+        <button type="button" onClick={() => setActiveTab('blog')} aria-current={activeTab === 'blog' ? 'page' : undefined} data-testid="nav-blog-mobile" className={'min-h-[44px] flex flex-col items-center justify-center cursor-pointer ' + (activeTab === 'blog' ? 'text-[#238852]' : 'text-neutral-400 hover:text-white')}><BookOpen className="h-5 w-5"/><span className="text-[10px] font-medium mt-0.5">Blog</span></button>
         <button
           type="button"
           onClick={() => setActiveTab('tatame')}

@@ -18,7 +18,7 @@ export type AgeCategory =
 
 export type AcademyUnit = 'Robur Portugal' | 'Sede Vila Laura - Salvador';
 
-export type NavTab = 'feed' | 'academia' | 'tatame' | 'create' | 'chat' | 'profile';
+export type NavTab = 'feed' | 'academia' | 'tatame' | 'blog' | 'create' | 'chat' | 'profile';
 
 export type PostFilterStyle = 'normal' | 'emerald' | 'bw' | 'contrast' | 'warm';
 
