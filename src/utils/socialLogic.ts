@@ -760,15 +760,7 @@ export function doesSessionRunOnDate(
   if (override && override.hasTraining === false) {
     return false;
   }
-  if (override && override.hasTraining === true) {
-    const dateObj = parseLocalDateIso(dateIso);
-    const weekday = dateObj.getDay();
-    const regularDays = getSessionWeekdays(session.dayOfWeek);
-    // If regular weekday matches, or if it's a weekend/extra day enabled by Alessandro Martins
-    if (regularDays.includes(weekday) || weekday === 0 || weekday === 6) {
-      return true;
-    }
-  }
+  // Reopening a date restores only its explicitly scheduled sessions.
   const dateObj = parseLocalDateIso(dateIso);
   const weekday = dateObj.getDay();
   return getSessionWeekdays(session.dayOfWeek).includes(weekday);

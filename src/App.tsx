@@ -33,6 +33,7 @@ import {
   createNewPost,
   deleteTrainingSession,
   evaluateSessionCheckInAvailability,
+  doesSessionRunOnDate,
   filterFeedPosts,
   getAthleteTurmaCategory,
   beltsForBirthDate,
@@ -152,7 +153,22 @@ function loadFromStorage<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>('feed');
+  const readTab = (): NavTab => {
+    const hash = typeof window === 'undefined' ? '' : window.location.hash.slice(1);
+    const aliases: Record<string,NavTab> = {'check-in':'tatame','checkin':'tatame','explorar':'academia','direct':'chat','perfil':'profile'};
+    const tab = aliases[hash] || hash;
+    return (['feed','academia','blog','tatame','chat','profile'] as string[]).includes(tab) ? tab as NavTab : 'feed';
+  };
+  const [activeTab, setActiveTabState] = useState<NavTab>(readTab);
+  const setActiveTab = (tab: NavTab) => {
+    setActiveTabState(tab);
+    if (typeof window !== 'undefined' && tab !== 'create' && window.location.hash !== '#' + tab) window.location.hash = tab;
+  };
+  useEffect(() => {
+    const onHash = () => setActiveTabState(readTab());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [feedUnitFilter, setFeedUnitFilter] = useState<'ALL' | AcademyUnit>('ALL');
   const [feedSearchQuery, setFeedSearchQuery] = useState<string>('');
@@ -776,6 +792,7 @@ export default function App() {
     hasTraining: boolean,
     note?: string
   ): { ok: boolean; error?: string } => {
+    if (hasTraining && !scheduleSessions.some(s => s.unit === currentAthlete.unit && doesSessionRunOnDate(s,dateIso))) return {ok:false,error:'Não há treino cadastrado neste dia. Cadastre primeiro a modalidade e o horário corretos na grade de treinos.'};
     const result = setCalendarDateTrainingStatus(
       dateOverrides,
       currentAthlete,
@@ -1165,7 +1182,7 @@ export default function App() {
       </header>
 
       {/* SOCIAL NETWORK OPENING & OFFICIAL UNITS SHOWCASE */}
-      {activeTab !== 'feed' && <RoburHeroOpening
+      {activeTab === 'academia' && <RoburHeroOpening
         activeTab={activeTab}
         currentAthlete={currentAthlete}
         selectedUnitFilter={feedUnitFilter}

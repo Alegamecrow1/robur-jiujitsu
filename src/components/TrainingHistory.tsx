@@ -2,7 +2,7 @@ import React, {useEffect,useMemo,useState} from 'react';
 import {Activity, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Clock, Flame, RefreshCw, TrendingUp, Target} from 'lucide-react';
 import type {AthleteProfile, TrainingClassSession} from '../types/robur';
 import type {TrainingCheckIn} from '../services/firebaseDb';
-import {formatLocalDateIso,getAcademyClock} from '../utils/socialLogic';
+import {formatLocalDateIso,getAcademyClock,doesSessionRunOnDate} from '../utils/socialLogic';
 import {buildTrainingHistory,shiftMonth} from '../utils/trainingHistory';
 import {BjjBeltVisual} from './BjjBeltVisual';
 
@@ -28,8 +28,9 @@ export function TrainingHistory({athlete,uid,records,sessions,status,onRetry,onO
     const timer=window.setInterval(()=>setToday(formatLocalDateIso(getAcademyClock(athlete.unit))),60000);
     return()=>window.clearInterval(timer);
   },[athlete.unit]);
-  const history=useMemo(()=>buildTrainingHistory(records,uid,athlete.id,today,month),[records,uid,athlete.id,today,month]);
   const byId=useMemo(()=>new Map(sessions.map(s=>[s.id,s])),[sessions]);
+  const validRecords=useMemo(()=>records.filter(r=>r.dateIso<today || (byId.has(r.sessionId) && doesSessionRunOnDate(byId.get(r.sessionId)!,r.dateIso))),[records,byId,today]);
+  const history=useMemo(()=>buildTrainingHistory(validRecords,uid,athlete.id,today,month),[validRecords,uid,athlete.id,today,month]);
   const currentMonth=today.slice(0,7);
   const max=Math.max(1,...history.chart.map(x=>x.count));
   const [year,m]=month.split('-').map(Number);

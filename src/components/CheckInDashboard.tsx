@@ -40,6 +40,7 @@ export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverri
   const forDate = (d: string) => filterSessionsForDate(scoped, athlete.unit, d, dateOverrides, turma);
   const daily = [...forDate(date)].sort((a, b) => parseSessionTimeRange(a.timeRange).startMinutes - parseSessionTimeRange(b.timeRange).startMinutes);
   const confirmedToday = daily.filter(s => isAthleteConfirmedInSession(s, athlete, date)).length;
+  const unscheduledConfirmed = scoped.filter(s=>!daily.some(d=>d.id===s.id) && isAthleteConfirmedInSession(s,athlete,date)).length;
   const confirmedWeek = days.reduce((sum, day) => sum + forDate(day.dateIso).filter(s => isAthleteConfirmedInSession(s, athlete, day.dateIso)).length, 0);
   const selectedLabel = date.split('-').reverse().join('/');
   const goWeek = (n: number) => {
@@ -105,7 +106,8 @@ export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverri
       <button type="button" onClick={onRetry} className="rounded-lg bg-white/10 hover:bg-white/20 px-4 py-2 font-bold">Tentar novamente</button>
     </div>}
     {feedback && <div role={feedback.ok ? 'status' : 'alert'} className={'rounded-xl border p-4 text-sm flex items-center gap-2 ' + (feedback.ok ? 'bg-emerald-950/70 border-emerald-500/40 text-emerald-200 motion-safe:animate-[pulse_0.6s_ease-out]' : 'bg-rose-950/50 border-rose-500/40 text-rose-200')}>{feedback.ok && <CheckCircle2 size={20}/>}<span>{feedback.message}</span></div>}
-    {!daily.length && <div className="rounded-2xl border border-dashed border-white/15 bg-[#101310] py-12 px-5 text-center"><Calendar size={32} className="mx-auto text-neutral-500"/><h3 className="mt-3 font-bold">{dateOverrides[date]?.hasTraining === false ? 'Treino suspenso' : 'Sem treino nesta data'}</h3><p className="text-sm text-neutral-400 mt-2">Escolha outro dia para consultar os treinos da sua turma.</p></div>}
+    {unscheduledConfirmed>0 && <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-sm text-amber-100">Existem {unscheduledConfirmed} confirmações gravadas para treinos fora da grade desta data. Não entram nos totais da agenda. Os registros originais permanecem no Firebase.</div>}
+        {!daily.length && <div className="rounded-2xl border border-dashed border-white/15 bg-[#101310] py-12 px-5 text-center"><Calendar size={32} className="mx-auto text-neutral-500"/><h3 className="mt-3 font-bold">{dateOverrides[date]?.hasTraining === false ? 'Treino suspenso' : 'Sem treino nesta data'}</h3><p className="text-sm text-neutral-400 mt-2">Escolha outro dia para consultar os treinos da sua turma.</p></div>}
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">{daily.map(session => {
       const available = evaluateSessionCheckInAvailability(session, date, now, dateOverrides);
       const confirmed = isAthleteConfirmedInSession(session, athlete, date);

@@ -1146,3 +1146,19 @@ test('IBJJF birthday eligibility includes all youth variants without automatic p
   assert.equal(getBeltVisualConfig('Cinza e Branca',0).centerStripeHex,'#F8FAFC');
   assert.equal(getBeltVisualConfig('Verde e Preta',0).centerStripeHex,'#111111');
 });
+
+
+test('reopening a Saturday does not activate unrelated weekday classes', async () => {
+  const {INITIAL_TRAINING_SCHEDULE}=await import('../data/mockData');
+  const {doesSessionRunOnDate}=await import('./socialLogic');
+  const unit='Sede Vila Laura - Salvador';
+  const sat='2026-12-05';
+  const overrides={[sat]:{dateIso:sat,hasTraining:true,updatedBy:'Administrador',updatedAt:'2026-12-04'}};
+  assert.equal(filterSessionsForDate(INITIAL_TRAINING_SCHEDULE,unit,sat,overrides,'Turma Adulta').length,0);
+  const gi=INITIAL_TRAINING_SCHEDULE.find(s=>s.id==='sched-br-adulto-gi')!;
+  assert.equal(doesSessionRunOnDate(gi,sat,overrides),false);
+  assert.equal(evaluateSessionCheckInAvailability(gi,sat,new Date(2026,11,4,17,43),overrides).canCheckIn,false);
+  const extra={...gi,id:'test-saturday',dayOfWeek:'Sábado'};
+  assert.deepEqual(filterSessionsForDate([...INITIAL_TRAINING_SCHEDULE,extra],unit,sat,overrides,'Turma Adulta').map(s=>s.id),['test-saturday']);
+  assert.equal(filterSessionsForDate(INITIAL_TRAINING_SCHEDULE,unit,'2026-12-04',{},'Turma Adulta')[0]?.id,'sched-br-adulto-combate');
+});
