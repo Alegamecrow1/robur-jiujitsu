@@ -82,10 +82,13 @@ export function filterSessionsByAthleteSede(
 export function getAthleteTurmaCategory(
   athlete?: Pick<
     AthleteProfile,
-    'turmaCategory' | 'belt' | 'role' | 'ageCategory'
+    'trainingClass' | 'turmaCategory' | 'belt' | 'role' | 'ageCategory'
   > | null
 ): TurmaGroupCategory {
   if (!athlete) return 'Turma Adulta';
+  // The actual class chosen by the athlete takes precedence over age, belt and legacy fields.
+  if (athlete.trainingClass === 'Adulta') return 'Turma Adulta';
+  if (athlete.trainingClass === 'Juvenil' || athlete.trainingClass === 'Infantil') return 'Turma Juvenil';
   if (
     athlete.turmaCategory === 'Turma Juvenil' ||
     athlete.turmaCategory === 'Turma Adulta'

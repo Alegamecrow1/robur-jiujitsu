@@ -169,6 +169,7 @@ export const TatameScheduleView: React.FC<TatameScheduleViewProps> = ({
   const activeTurmaCategory: TurmaGroupCategory =
     getAthleteTurmaCategory(currentAthlete);
   const isJuvenilTurmaAthlete = activeTurmaCategory === 'Turma Juvenil';
+  const chosenClassLabel = currentAthlete.trainingClass ? `Turma ${currentAthlete.trainingClass}` : activeTurmaCategory;
 
   // Form states for Admin adding or editing a training session by analyzing Calendar + Weekday + Horário
   const [formCalendarDateIso, setFormCalendarDateIso] = useState<string>(() =>
@@ -905,11 +906,7 @@ export const TatameScheduleView: React.FC<TatameScheduleViewProps> = ({
                 }`}
               >
                 <span>
-                  Sua Turma Exclusiva: {activeTurmaCategory} (
-                  {isJuvenilTurmaAthlete
-                    ? '18:00 às 19:00'
-                    : '19:00 às 20:30'}
-                  )
+                  Sua Turma Exclusiva: {chosenClassLabel}
                 </span>
               </span>
               <span className="text-neutral-300">
@@ -1588,11 +1585,7 @@ export const TatameScheduleView: React.FC<TatameScheduleViewProps> = ({
                   Cada dia da semana no calendário mostra exclusivamente o
                   check-in da sua{' '}
                   <strong className="text-white">
-                    {activeTurmaCategory} (
-                    {isJuvenilTurmaAthlete
-                      ? '18:00 às 19:00'
-                      : '19:00 às 20:30'}
-                    )
+                    {chosenClassLabel}
                   </strong>{' '}
                   para {officialSedeName}.
                 </p>

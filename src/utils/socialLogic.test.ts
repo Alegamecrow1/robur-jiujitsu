@@ -1065,3 +1065,19 @@ test('juvenile belt athlete can select adult training independently of age', () 
   assert.equal(account.athlete.ageCategory, 'Infantil/Juvenil (4 a 15 anos)');
   assert.equal(account.athlete.preferredSessionId, 'adult-slot');
 });
+
+
+test('gray belt can choose either adult or juvenile training without changing belt or age', async () => {
+  const { getAthleteTurmaCategory, filterSessionsByAthleteSedeAndTurma, getSessionTurmaCategory } = await import('./socialLogic');
+  const { INITIAL_TRAINING_SCHEDULE } = await import('../data/mockData');
+  for (const trainingClass of ['Adulta', 'Juvenil'] as const) {
+    const expected = trainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil';
+    const slots = filterSessionsByAthleteSedeAndTurma(INITIAL_TRAINING_SCHEDULE, 'Sede Vila Laura - Salvador', expected);
+    assert.ok(slots.length > 0);
+    const { athlete } = createRegisteredAthleteAccount({ name: 'Atleta teste', handle: 'teste_cinza', email: 'teste@example.com', unit: 'Sede Vila Laura - Salvador', belt: 'Cinza', stripes: 1, ageCategory: 'Infantil/Juvenil (4 a 15 anos)', trainingClass, preferredSessionId: slots[0].id });
+    assert.equal(athlete.belt, 'Cinza');
+    assert.equal(getAthleteTurmaCategory(athlete), expected);
+    assert.equal(getAthleteTurmaCategory({ ...athlete, turmaCategory: undefined }), expected);
+    assert.ok(slots.every(s => getSessionTurmaCategory(s) === expected));
+  }
+});

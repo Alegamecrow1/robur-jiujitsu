@@ -523,9 +523,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   </div>
 
                   <section className="rounded-xl border border-emerald-500/40 bg-[#0B0B0B] p-4 space-y-4">
-                    <div><p className="text-[10px] uppercase tracking-widest font-bold text-emerald-300">Seu treinamento</p><h2 className="mt-1 text-lg font-bold text-white">Qual é a sua turma?</h2><p className="mt-1 text-xs text-neutral-300">Escolha a turma em que você realmente treina. Um atleta juvenil pode treinar na turma adulta, sem mudar de faixa.</p></div>
+                    <div><p className="text-[10px] uppercase tracking-widest font-bold text-emerald-300">Seu treinamento</p><h2 className="mt-1 text-lg font-bold text-white">Qual é a sua turma?</h2><p className="mt-1 text-xs text-neutral-300">Sua faixa não determina sua turma. Um aluno faixa cinza, por exemplo, pode escolher Turma Adulta ou Turma Juvenil e continuar faixa cinza.</p></div>
                     <div className="grid grid-cols-3 gap-2" role="group" aria-label="Turma de treino">
-                      {(['Infantil','Juvenil','Adulta'] as const).map(group => (
+                      {(['Adulta','Juvenil','Infantil'] as const).map(group => (
                         <button type="button" key={group} aria-pressed={regTrainingClass === group}
                           onClick={() => { setRegTrainingClass(group); setRegSession(''); }}
                           className={`min-h-[46px] rounded-lg border px-2 py-3 text-xs font-bold transition-colors ${regTrainingClass === group ? 'bg-[#238852] border-emerald-400 text-white' : 'bg-[#141414] border-white/15 text-neutral-300 hover:border-emerald-400'}`}>Turma {group}</button>
@@ -555,7 +555,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         htmlFor="reg-belt"
                         className="block text-xs font-medium text-neutral-300 mb-1"
                       >
-                        A Tua Faixa Atual
+                        Sua faixa atual (independente da turma)
                       </label>
                       <select
                         id="reg-belt"
