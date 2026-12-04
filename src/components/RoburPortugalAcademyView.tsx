@@ -5,17 +5,20 @@ import {
   TurmaGroupCategory,
 } from '../types/robur';
 import {
-  ALL_ROBUR_CTS,
   ROBUR_PORTUGAL_MODALITIES,
   ROBUR_PORTUGAL_VALUES,
   ROBUR_SALVADOR_MODALITIES,
 } from '../data/mockData';
 import { RoburLogo } from './RoburLogo';
+import { OFFICIAL_ROBUR_LOCATIONS, OFFICIAL_ROBUR_LOCATIONS_SOURCE } from '../data/officialLocations';
 import { BjjBeltVisual } from './BjjBeltVisual';
 import { AthleteAvatar } from './AthleteAvatar';
 import { isAthleteAdmin } from '../utils/socialLogic';
 import {
   Clock,
+  ExternalLink,
+  Phone,
+  GraduationCap,
   Compass,
   Flame,
   MapPin,
@@ -52,6 +55,8 @@ export const RoburPortugalAcademyView: React.FC<RoburPortugalAcademyViewProps> =
   onRegisterNewAccount,
 }) => {
   const [unitDirectoryFilter, setUnitDirectoryFilter] = useState<'ALL' | AcademyUnit>('ALL');
+  const [countryFilter, setCountryFilter] = useState<'Todos' | 'Brasil' | 'Portugal'>('Todos');
+  const officialLocations = OFFICIAL_ROBUR_LOCATIONS.filter(location => countryFilter === 'Todos' || location.country === countryFilter);
 
   const isSalvadorSede = currentAthleteUnit === 'Sede Vila Laura - Salvador';
   const sedeModalities = isSalvadorSede
@@ -69,7 +74,7 @@ export const RoburPortugalAcademyView: React.FC<RoburPortugalAcademyViewProps> =
     <div className="space-y-6">
       {/* HERO SECTION: COMUNIDADE ROBUR JIU JITSU — DOMINE A ARTE SUAVE */}
       <section
-        aria-label="Comunidade Robur Brasil Salvador e Robur Portugal"
+        aria-label="Comunidade Robur Brasil e Portugal"
         className="rounded-lg bg-[#141414] border border-white/25 p-1 shadow-xl"
       >
         <div className="rounded-md border border-white/10 bg-gradient-to-br from-[#141414] via-[#0B0B0B] to-[#165B36]/25 p-6 sm:p-8 flex flex-col md:flex-row items-center gap-6">
@@ -77,14 +82,14 @@ export const RoburPortugalAcademyView: React.FC<RoburPortugalAcademyViewProps> =
             <RoburLogo
               size="xl"
               showMotto={true}
-              subtitle="Robur Brasil Salvador & Portugal"
+              subtitle="Robur Brasil & Portugal"
             />
           </div>
 
           <div className="space-y-3.5 text-center md:text-left flex-1">
             <div className="inline-flex items-center gap-2 text-xs font-robur-display font-bold uppercase tracking-[0.28em] text-[#238852]">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>Comunidade Oficial · Salvador - Bahia (Brasil) &amp; Portugal</span>
+              <span>Comunidade oficial · Brasil &amp; Portugal</span>
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white uppercase">
@@ -96,15 +101,7 @@ export const RoburPortugalAcademyView: React.FC<RoburPortugalAcademyViewProps> =
               <strong className="text-white">
                 disciplina, respeito, coragem e evolução constante
               </strong>{' '}
-              unindo a Matriz de{' '}
-              <strong className="text-white">
-                Salvador - Bahia (Prof. Diego Lopez — Fundador da Robur Jiu Jitsu)
-              </strong>{' '}
-              e a{' '}
-              <strong className="text-white">
-                Robur Jiu Jitsu Portugal (Mestre Marcos Nunes)
-              </strong>
-              .
+              em nossas unidades de Salvador, Irará e Vila Nova de Gaia.
             </p>
 
             <p className="text-xs font-robur-display font-bold uppercase tracking-[0.22em] text-[#238852]">
@@ -114,98 +111,56 @@ export const RoburPortugalAcademyView: React.FC<RoburPortugalAcademyViewProps> =
         </div>
       </section>
 
-      {/* LIDERANÇA E AUTORIDADE IGUALADA: PROF. DIEGO LOPEZ (FUNDADOR DA ROBUR JIU JITSU) & MESTRE MARCOS NUNES */}
-      <section
-        aria-label="Liderança e Autoridade — Prof. Diego Lopez Fundador da Robur Jiu Jitsu e Mestre Marcos Nunes"
-        className="rounded-lg bg-[#141414] border border-[#238852]/60 p-6 space-y-5 shadow-[0_0_25px_rgba(35,136,82,0.18)]"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-          <div>
-            <p className="text-[11px] font-robur-display font-bold uppercase tracking-[0.28em] text-[#238852]">
-              Liderança Oficial &amp; Autoridade no Tatame
-            </p>
-            <h2 className="text-lg sm:text-xl font-bold text-white mt-0.5">
-              LIDERANÇA DA ROBUR JIU JITSU — BRASIL &amp; PORTUGAL
-            </h2>
+      {/* Official directory of all training locations */}
+      <section aria-label="Todas as sedes e professores da Robur" className="space-y-5 rounded-3xl border border-emerald-900/70 bg-[#101611] p-4 sm:p-6">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-400">Nossa rede · Brasil &amp; Portugal</p>
+            <h2 className="text-2xl font-black tracking-tight text-white">Sedes e professores</h2>
+            <p className="text-sm leading-relaxed text-neutral-400">Conheça os locais de treino e os responsáveis de cada unidade da Robur.</p>
           </div>
-          <span className="text-xs text-neutral-400">
-            Salvador - Bahia (Brasil) &amp; Portugal (Europa)
-          </span>
+          <span className="rounded-xl bg-emerald-950/60 border border-emerald-800/70 px-3 py-2 text-xs font-bold text-emerald-200">{OFFICIAL_ROBUR_LOCATIONS.length} unidades · 2 países</span>
+        </header>
+        <div className="flex flex-wrap gap-2" aria-label="Filtrar sedes por país">
+          {(['Todos', 'Brasil', 'Portugal'] as const).map(country => (
+            <button key={country} type="button" aria-pressed={countryFilter === country} onClick={() => setCountryFilter(country)} className={'rounded-full border px-4 py-2 text-xs font-bold transition-colors ' + (countryFilter === country ? 'bg-emerald-700 border-emerald-400 text-white' : 'bg-black/20 border-white/10 text-neutral-300 hover:border-emerald-500')}>
+              {country === 'Brasil' ? '🇧🇷 Brasil' : country === 'Portugal' ? '🇵🇹 Portugal' : 'Todas as sedes'}
+            </button>
+          ))}
         </div>
-
-        {/* 2 Equal Side-by-Side Leadership Cards ("Gostaria que você igualasse os dois para não ficar muito desigual") */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
-          {/* Card 1: Prof. Diego Lopez Martinez — Fundador da Robur Jiu Jitsu */}
-          <div className="rounded-lg bg-[#0B0B0B] border border-[#238852]/60 p-5 flex flex-col justify-between gap-4">
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-3">
-                <div>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#238852]/20 border border-[#238852] text-[10px] font-robur-display font-bold uppercase tracking-wider text-emerald-300">
-                    Fundador da Robur Jiu Jitsu
-                  </span>
-                  <h3 className="text-lg font-extrabold text-white mt-1.5">
-                    Prof. Diego Lopez Martinez
-                  </h3>
-                  <p className="text-xs font-semibold text-emerald-300 mt-0.5">
-                    Fundador da Robur Jiu Jitsu · Matriz Salvador - Bahia (Brasil)
-                  </p>
+        <div className="grid grid-cols-1 gap-4">
+          {officialLocations.map(location => (
+            <article key={location.id} className="overflow-hidden rounded-2xl border border-white/10 bg-[#0c100d]">
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-gradient-to-r from-[#163e29] to-[#101c15] px-4 py-4">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">{location.flag} {location.city}</p>
+                  <h3 className="mt-1 text-lg sm:text-xl font-extrabold text-white">{location.name}</h3>
+                  <p className="mt-0.5 text-xs text-neutral-300">{location.venue}</p>
+                </div>
+                <div className="shrink-0 rounded-xl bg-black/20 p-3 text-emerald-300"><MapPin className="h-6 w-6" /></div>
+              </div>
+              <div className="space-y-4 p-4 sm:p-5">
+                <div className="flex items-center gap-3 rounded-xl border border-emerald-900/60 bg-emerald-950/25 p-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-emerald-700 bg-emerald-900/50 text-emerald-300"><GraduationCap className="h-5 w-5" /></div>
+                  <div className="min-w-0"><p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Professor responsável</p><p className="mt-1 font-bold text-white">Prof. {location.professor}</p></div>
+                  {location.registeredUnit === currentAthleteUnit && <span className="ml-auto shrink-0 rounded-full border border-emerald-700 bg-emerald-950 px-2 py-1 text-[10px] font-bold text-emerald-200">Sua sede</span>}
+                </div>
+                <div className="flex gap-3 text-sm">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"/>
+                  <div><p className="font-semibold text-neutral-100">{location.address}</p><p className="mt-1 text-xs leading-relaxed text-neutral-400">{location.reference}</p></div>
+                </div>
+                <div className="flex items-center gap-3 text-sm text-neutral-200">
+                  <Phone className="h-4 w-4 shrink-0 text-emerald-400"/><a href={'tel:+' + location.phoneDigits} className="hover:underline">{location.phone}</a>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-white/10 pt-3">
+                  <a href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(location.mapQuery)} target="_blank" rel="noopener noreferrer" className="min-h-[44px] rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 flex items-center justify-center gap-2 text-sm font-bold text-neutral-100"><MapPin className="h-4 w-4"/> Ver localização <ExternalLink className="h-3 w-3"/></a>
+                  <a href={'https://wa.me/' + location.phoneDigits} target="_blank" rel="noopener noreferrer" className="min-h-[44px] rounded-xl bg-[#238852] hover:bg-emerald-600 flex items-center justify-center gap-2 text-sm font-bold text-white"><MessageCircle className="h-4 w-4"/> WhatsApp <ExternalLink className="h-3 w-3"/></a>
                 </div>
               </div>
-
-              <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed">
-                <strong className="text-white">Fundador da Robur Jiu Jitsu</strong> e líder da{' '}
-                <strong className="text-white">
-                  Robur Jiu Jitsu Brasil em Salvador - Bahia (Sede Vila Laura)
-                </strong>
-                . Com excelência técnica e dedicação à arte suave, conduz a formação
-                de crianças, jovens e adultos sob o lema Glória e Brio, transmitindo
-                a essência, a disciplina e o caráter da família Robur.
-              </p>
-            </div>
-
-            <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-neutral-400">
-                Sede Vila Laura · Salvador - Bahia
-              </span>
-              <BjjBeltVisual belt="Preta" stripes={3} size="xs" />
-            </div>
-          </div>
-
-          {/* Card 2: Mestre Marcos Nunes — Robur Jiu Jitsu Portugal (Identical Visual Weight & Size) */}
-          <div className="rounded-lg bg-[#0B0B0B] border border-[#238852]/60 p-5 flex flex-col justify-between gap-4">
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-3">
-                <div>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#238852]/20 border border-[#238852] text-[10px] font-robur-display font-bold uppercase tracking-wider text-emerald-300">
-                    Líder da Sede Europeia · Portugal
-                  </span>
-                  <h3 className="text-lg font-extrabold text-white mt-1.5">
-                    Mestre Marcos Nunes
-                  </h3>
-                  <p className="text-xs font-semibold text-emerald-300 mt-0.5">
-                    Head Coach · Robur Jiu Jitsu Portugal (Europa)
-                  </p>
-                </div>
-              </div>
-
-              <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed">
-                Com o faixa preta <strong className="text-white">Marcos Nunes</strong> à
-                frente da equipe em Portugal, os alunos da{' '}
-                <strong className="text-white">Robur Jiu Jitsu Portugal</strong> têm
-                acesso a um Jiu-Jitsu técnico, inteligente e de alto nível. Ensinamos
-                cada detalhe através de uma metodologia clara e validada no tatami —
-                formando campeões e cidadãos resilientes.
-              </p>
-            </div>
-
-            <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-neutral-400">
-                CT Robur Jiu Jitsu Portugal · Europa
-              </span>
-              <BjjBeltVisual belt="Preta" stripes={4} size="xs" />
-            </div>
-          </div>
+            </article>
+          ))}
         </div>
+        <p className="text-xs leading-relaxed text-neutral-400">Informações da página <a href={OFFICIAL_ROBUR_LOCATIONS_SOURCE} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-300 underline">Locais do site oficial da Robur</a>. Confirme os horários diretamente com o professor responsável.</p>
       </section>
 
       {/* MODALIDADES & TEMPO DE TREINO — EXCLUSIVO DA SEDE DO ATLETA ("se a pessoa for da sede de salvador aparece apenas a da sede de salvador assim por diante") */}
@@ -467,56 +422,6 @@ export const RoburPortugalAcademyView: React.FC<RoburPortugalAcademyViewProps> =
         </div>
       </section>
 
-      {/* UNIDADES OFICIAIS DA ROBUR JIU JITSU */}
-      <section
-        aria-label="Unidades Oficiais da Robur Jiu Jitsu"
-        className="rounded-lg bg-[#141414] border border-white/15 p-6 space-y-4"
-      >
-        <div className="border-b border-white/10 pb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-[11px] font-robur-display font-bold uppercase tracking-[0.28em] text-[#238852]">
-              Presença Internacional · Brasil &amp; Portugal
-            </p>
-            <h2 className="text-lg font-bold text-white mt-0.5">
-              UNIDADES OFICIAIS DA ROBUR JIU JITSU
-            </h2>
-          </div>
-          <span className="text-xs text-neutral-400">
-            Sede Vila Laura (Salvador - BA) &amp; CT Robur Portugal
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          {ALL_ROBUR_CTS.map((ct) => (
-            <div
-              key={ct.id}
-              className="rounded-lg bg-[#0B0B0B] border border-white/15 hover:border-[#238852] p-4 flex flex-col justify-between gap-3 transition-colors"
-            >
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#238852]">
-                    {ct.regionTag}
-                  </span>
-                  <span className="text-[11px] text-neutral-400">
-                    {ct.headCoachBelt}
-                  </span>
-                </div>
-                <h3 className="text-sm font-bold text-white">{ct.shortName}</h3>
-                <p className="text-xs text-neutral-400 inline-flex items-center gap-1">
-                  <MapPin className="h-3 w-3 text-[#238852]" />
-                  <span>
-                    {ct.cityCountry} · {ct.headCoachName}
-                  </span>
-                </p>
-                <p className="text-xs text-neutral-300 leading-relaxed">
-                  {ct.description}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
       {/* GLÓRIA E BRIO — A FILOSOFIA ROBUR */}
       <section
         aria-label="Glória e Brio — A Filosofia Robur"
@@ -533,9 +438,7 @@ export const RoburPortugalAcademyView: React.FC<RoburPortugalAcademyViewProps> =
 
         <div className="space-y-3 text-sm text-neutral-300 leading-relaxed">
           <p>
-            Na <strong className="text-white">Sede Vila Laura (Salvador - Bahia)</strong> e na{' '}
-            <strong className="text-white">Robur Portugal</strong>{' '}
-            acreditamos que a prática da arte suave se confunde com a vivência do dia a
+            Nas nossas unidades de <strong className="text-white">Salvador, Irará e Vila Nova de Gaia</strong>, acreditamos que a prática da arte suave se confunde com a vivência do dia a
             dia.
           </p>
           <p>
@@ -590,7 +493,7 @@ export const RoburPortugalAcademyView: React.FC<RoburPortugalAcademyViewProps> =
           </div>
 
           <div className="pt-3 border-t border-white/10 text-[11px] font-semibold text-neutral-400">
-            Sede Vila Laura (Salvador - BA) &amp; Robur Portugal · Glória e Brio
+            Salvador · Irará · Vila Nova de Gaia · Glória e Brio
           </div>
         </section>
 
