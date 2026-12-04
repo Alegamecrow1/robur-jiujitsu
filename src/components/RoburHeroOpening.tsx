@@ -16,8 +16,13 @@ import {
 export const RoburOpeningSplashOverlay: React.FC<{
   ready?: boolean;
   onComplete?: () => void;
-}> = ({ ready = false, onComplete }) => (
-  <div className="robur-launch" aria-label="Abertura Robur Jiu Jitsu">
+}> = ({ ready = false, onComplete }) => {
+  const [hasArtwork, setHasArtwork] = useState(false);
+  return (
+  <div className={'robur-launch' + (hasArtwork ? ' robur-launch-reference' : '')} aria-label="Abertura Robur Jiu Jitsu">
+    <img src="/assets/robur-opening.png" className="robur-launch-reference-image" alt="Robur Jiu Jitsu — Carregando..." onLoad={() => setHasArtwork(true)} onError={() => setHasArtwork(false)} style={{visibility:hasArtwork?'visible':'hidden'}} fetchPriority="high"/>
+    {hasArtwork && <span role="status" className="sr-only">{ready?'Pronto':'Carregando...'}</span>}
+    {!hasArtwork && <>
     <div className="robur-launch-grain" aria-hidden="true"/>
     <svg className="robur-launch-waves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
@@ -42,9 +47,10 @@ export const RoburOpeningSplashOverlay: React.FC<{
         <span className="robur-launch-note">{ready ? 'Bem-vindo ao tatame.' : 'Preparando sua experiência Robur'}</span>
       </div>
     </div>
-    {ready && onComplete && <button type="button" className="robur-launch-skip" onClick={onComplete}>Continuar <span aria-hidden="true">→</span></button>}
+    </>}
   </div>
-);
+  );
+};
 
 interface RoburHeroOpeningProps {
   activeTab: string;

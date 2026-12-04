@@ -273,3 +273,8 @@ body{background:var(--robur-bg);color:var(--robur-text);font-family:'Plus Jakart
 @media(min-width:768px) and (orientation:landscape){.robur-launch{background:radial-gradient(ellipse at 50% 36%,#0e773a 0%,#073b22 30%,#041b10 65%,#020b07 100%)}.robur-launch-logo{width:min(35vw,43vh,380px)}.robur-launch-label{font-size:14px}.robur-launch-track{height:8px}}
 @media(max-width:767px){.robur-launch-waves{display:none}.robur-launch-logo{width:min(68vw,43vh,300px)}.robur-launch-track{display:none}.robur-launch-dots{display:flex}.robur-launch-content{gap:30px}.robur-launch-loading{flex-direction:column-reverse;gap:14px}.robur-launch-note{display:none}}
 @media(prefers-reduced-motion:reduce){.robur-launch-content,.robur-launch-logo,.robur-launch-track>span,.robur-launch-dots i{animation:none!important}.robur-launch-track>span{width:100%;opacity:.7}}
+
+/* Use the exact supplied artwork without distorting, cropping or adding labels. */
+.robur-launch-reference{padding:0!important;background:#020e09!important}
+.robur-launch-reference-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;display:block}
+@media(max-width:767px) and (orientation:portrait){.robur-launch-reference-image{object-fit:contain}}
