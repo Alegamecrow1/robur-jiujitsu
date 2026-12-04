@@ -173,9 +173,9 @@ export async function registerAuthenticatedAthlete(user: User, athlete: AthleteP
   const db = getDb();
   if (!db) throw new Error('Firebase indisponível.');
   const existing = await loadAuthenticatedAthlete(user);
-  if (!athlete.trainingClass || !athlete.preferredSessionId || !athlete.ageCategory) throw new Error('Complete os dados de treino.');
+  if ((athlete.trainingClass !== 'Adulta' && athlete.trainingClass !== 'Juvenil') || !athlete.preferredSessionId || !athlete.ageCategory) throw new Error('Complete os dados de treino.');
   if (existing) {
-    if (existing.trainingClass && existing.preferredSessionId && existing.ageCategory) return existing;
+    if ((existing.trainingClass === 'Adulta' || existing.trainingClass === 'Juvenil') && existing.preferredSessionId && existing.ageCategory) return existing;
     const profile: AthleteProfile = { ...existing, trainingClass: athlete.trainingClass, preferredSessionId: athlete.preferredSessionId, ageCategory: athlete.ageCategory, turmaCategory: athlete.trainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil' };
     await setDoc(doc(db, 'users_private', user.uid), { uid: user.uid, email: user.email, athleteId: existing.id, isGmailVerified: true, trainingClass: profile.trainingClass, preferredSessionId: profile.preferredSessionId, ageCategory: profile.ageCategory, updatedAt: new Date().toISOString() }, { merge: true });
     return profile;

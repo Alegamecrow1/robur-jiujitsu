@@ -5,7 +5,6 @@ import {
   BeltColor,
   BeltStripes,
   RegisteredAthleteAccount,
-  TrainingClassChoice,
   TrainingClassSession,
   AgeCategory,
 } from '../types/robur';
@@ -82,7 +81,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [regAvatar, setRegAvatar] = useState<string>(existingAthlete?.avatar || '');
   const [customAvatarName, setCustomAvatarName] = useState<string | null>(null);
   const [regUnit, setRegUnit] = useState<AcademyUnit>(existingAthlete?.unit || 'Robur Portugal');
-  const [regTrainingClass, setRegTrainingClass] = useState<TrainingClassChoice | ''>(existingAthlete?.trainingClass || '');
+  const [regTrainingClass, setRegTrainingClass] = useState<'Adulta' | 'Juvenil' | ''>(existingAthlete?.trainingClass === 'Adulta' ? 'Adulta' : existingAthlete?.trainingClass === 'Juvenil' ? 'Juvenil' : '');
   const [regSession, setRegSession] = useState(existingAthlete?.preferredSessionId || '');
   const [regAgeCategory, setRegAgeCategory] = useState<AgeCategory | ''>(existingAthlete?.ageCategory || '');
   const [regBelt, setRegBelt] = useState<BeltColor>(existingAthlete?.belt || 'Branca');
@@ -90,8 +89,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [regBio, setRegBio] = useState(existingAthlete?.bio || '');
   const availableSessions = trainingSessions.filter(s => s.unit === regUnit &&
     (regTrainingClass === 'Adulta' ? getSessionTurmaCategory(s) === 'Turma Adulta' :
-    regTrainingClass === 'Infantil' ? /infantil/i.test(s.title + ' ' + s.modality) :
-    regTrainingClass === 'Juvenil' ? /juvenil/i.test(s.title + ' ' + s.modality) && !/infantil/i.test(s.title + ' ' + s.modality) : false));
+    regTrainingClass === 'Juvenil' ? getSessionTurmaCategory(s) === 'Turma Juvenil' : false));
   const changeUnit = (unit: AcademyUnit) => { if (existingAthlete) return; setRegUnit(unit); setRegSession(''); };
   const [errorMessage, setErrorMessage] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
@@ -524,11 +522,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
                   <section className="rounded-xl border border-emerald-500/40 bg-[#0B0B0B] p-4 space-y-4">
                     <div><p className="text-[10px] uppercase tracking-widest font-bold text-emerald-300">Seu treinamento</p><h2 className="mt-1 text-lg font-bold text-white">Qual é a sua turma?</h2><p className="mt-1 text-xs text-neutral-300">Sua faixa não determina sua turma. Um aluno faixa cinza, por exemplo, pode escolher Turma Adulta ou Turma Juvenil e continuar faixa cinza.</p></div>
-                    <div className="grid grid-cols-3 gap-2" role="group" aria-label="Turma de treino">
-                      {(['Adulta','Juvenil','Infantil'] as const).map(group => (
+                    <div className="grid grid-cols-2 gap-3" role="group" aria-label="Turma de treino">
+                      {(['Adulta','Juvenil'] as const).map(group => (
                         <button type="button" key={group} aria-pressed={regTrainingClass === group}
                           onClick={() => { setRegTrainingClass(group); setRegSession(''); }}
-                          className={`min-h-[46px] rounded-lg border px-2 py-3 text-xs font-bold transition-colors ${regTrainingClass === group ? 'bg-[#238852] border-emerald-400 text-white' : 'bg-[#141414] border-white/15 text-neutral-300 hover:border-emerald-400'}`}>Turma {group}</button>
+                          className={`min-h-[64px] rounded-xl border px-3 py-4 text-sm font-bold transition-colors ${regTrainingClass === group ? 'bg-[#238852] border-emerald-400 text-white' : 'bg-[#141414] border-white/15 text-neutral-300 hover:border-emerald-400'}`}>Turma {group}</button>
                       ))}
                     </div>
                     <div><label htmlFor="reg-session" className="block text-xs font-semibold text-neutral-200 mb-2">Qual é o seu horário principal? *</label>
