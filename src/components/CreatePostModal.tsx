@@ -16,7 +16,7 @@ interface CreatePostModalProps {
     location: AcademyUnit;
     techniqueTag?: string;
     alsoShareToStory: boolean;
-  }) => void;
+  }) => Promise<void>;
 }
 
 const TECHNIQUE_PRESETS = [
@@ -157,7 +157,9 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
   const [cardThemeId, setCardThemeId] = useState('emerald');
   const [generatedCardUrl, setGeneratedCardUrl] = useState<string>('');
   const [caption, setCaption] = useState('');
-  const [alsoShareToStory, setAlsoShareToStory] = useState(true);
+  const [alsoShareToStory, setAlsoShareToStory] = useState(false);
+  const [publishing,setPublishing]=useState(false);
+  const publishingRef=React.useRef(false);
   const [validationError, setValidationError] = useState('');
 
   useEffect(() => {
@@ -180,6 +182,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     const isVideo = file.type.startsWith('video/');
+    if(file.size>(isVideo?50:10)*1024*1024){setValidationError('Limite: 10 MB para fotos e 50 MB para vídeos.');return;}
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -195,8 +198,9 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
   const activeMediaUrl =
     sourceMode === 'upload' ? uploadedMediaUrl : generatedCardUrl;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(publishingRef.current)return;
     if (sourceMode === 'upload' && !uploadedMediaUrl) {
       setValidationError(
         'Carregue uma foto ou vídeo real do seu dispositivo (ou mude para "Criar Card de Treino"). Não usamos fotos aleatórias.'
@@ -208,7 +212,8 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
       return;
     }
 
-    onCreatePost({
+    publishingRef.current=true;setPublishing(true);setValidationError('');
+    try{await onCreatePost({
       caption: caption.trim(),
       mediaUrl: activeMediaUrl,
       mediaType: sourceMode === 'card' ? 'photo' : mediaType,
@@ -216,7 +221,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
       location,
       techniqueTag: techniqueTag.trim() || undefined,
       alsoShareToStory,
-    });
+    });}catch(err){const code=typeof err==='object'&&err!==null&&'code' in err?String(err.code):'';setValidationError(code.includes('permission-denied')||code.includes('unauthorized')?'O Firebase recusou o envio. Confira as regras publicadas do Firestore e do Storage. Sua publicação não foi confirmada.':code.includes('quota')?'Limite de armazenamento atingido. A publicação não foi confirmada.':err instanceof Error?err.message:'Não foi possível publicar. Tente novamente.');}finally{publishingRef.current=false;setPublishing(false);}
   };
 
   return (
@@ -241,6 +246,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={publishing}
               aria-label="Fechar janela de nova publicação"
               className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md text-neutral-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             >
@@ -319,6 +325,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <fieldset disabled={publishing} className="space-y-4 min-w-0 disabled:opacity-70">
             {sourceMode === 'upload' ? (
               <div className="space-y-3">
                 {uploadedMediaUrl ? (
@@ -535,6 +542,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
               <textarea
                 id="post-caption"
                 data-testid="input-post-caption"
+                maxLength={2200}
                 rows={2}
                 value={caption}
                 onChange={(e) => {
@@ -554,7 +562,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
                 onChange={(e) => setAlsoShareToStory(e.target.checked)}
                 className="h-4 w-4 rounded border-white/25 bg-[#0B0B0B] accent-[#238852]"
               />
-              <span>Partilhar também nos meus Stories 24h com anel Verde Robur</span>
+              <span>Partilhar também nos Stories (opcional). A publicação do perfil não expira.</span>
             </label>
 
             {/* Submit Actions */}
@@ -572,9 +580,11 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
                 className="robur-btn-glow min-h-[40px] inline-flex items-center gap-1.5 px-5 py-2 rounded-md bg-[#238852] hover:bg-[#165B36] text-xs font-semibold text-white shadow-md transition-all cursor-pointer"
               >
                 <Send className="h-3.5 w-3.5" />
-                <span>Publicar no Feed · Oss!</span>
+                <span>{publishing?'Salvando na sua conta…':'Publicar no Feed · Oss!'}</span>
               </button>
             </div>
+            </fieldset>
+            {publishing&&<p role="status" className="text-sm text-emerald-300">Enviando mídia e aguardando confirmação do Firebase. Não feche esta tela.</p>}
           </form>
         </div>
       </div>

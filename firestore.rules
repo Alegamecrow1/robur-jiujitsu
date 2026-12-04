@@ -100,6 +100,8 @@ service cloud.firestore {
           "locationTag",
           "caption",
           "imageUrl",
+          "mediaType",
+          "createdAt",
           "filterStyle",
           "likesCount",
           "isLiked",
@@ -120,6 +122,8 @@ service cloud.firestore {
         isValidUnit(data.unit) &&
         data.caption is string && data.caption.size() <= 2200 &&
         data.imageUrl is string && data.imageUrl.size() <= 950000 &&
+        (!("mediaType" in data) || data.mediaType in ["photo", "video"]) &&
+        (!("createdAt" in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
         data.timestamp is string && data.timestamp.size() > 0 && data.timestamp.size() <= 64 &&
         data.likesCount is int && data.likesCount >= 0;
     }

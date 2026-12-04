@@ -144,6 +144,8 @@ export interface PostReactions {
 
 export interface FeedPost {
   id: string;
+  authorUid?: string;
+  createdAt?: string;
   athleteId: string;
   athleteName: string;
   athleteHandle: string;

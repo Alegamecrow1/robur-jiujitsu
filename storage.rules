@@ -1,0 +1,13 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /post_media/{uid}/{postId}/{kind} {
+      function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+      allow read: if verified();
+      allow create: if verified() && request.auth.uid == uid &&
+        ((kind == 'photo' && request.resource.size <= 10 * 1024 * 1024 && request.resource.contentType.matches('image/(jpeg|png|webp|gif|avif|heic|heif)')) ||
+        (kind == 'video' && request.resource.size <= 50 * 1024 * 1024 && request.resource.contentType.matches('video/(mp4|webm|quicktime|ogg|x-m4v)')));
+      allow update, delete: if false;
+    }
+  }
+}

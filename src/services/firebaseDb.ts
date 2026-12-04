@@ -17,6 +17,7 @@ import {
   onSnapshot,
   Unsubscribe,
 } from 'firebase/firestore';
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { app, auth } from './gmailAuth';
 import {
@@ -306,39 +307,41 @@ export async function deleteAthletePublicFromFirestore(
   }
 }
 
-export async function syncFeedPostToFirestore(post: FeedPost): Promise<void> {
-  const db = getDb();
-  const uid = auth.currentUser?.uid;
-  if (!db || !uid) return;
-  const path = `posts/${post.id}`;
-  try {
-    await setDoc(doc(db, 'posts', post.id), {
-      id: post.id,
-      authorUid: uid,
-      athleteId: post.athleteId,
-      athleteName: post.athleteName,
-      athleteHandle: post.athleteHandle,
-      athleteAvatar: post.athleteAvatar || '',
-      athleteBelt: post.athleteBelt,
-      athleteStripes: post.athleteStripes,
-      athleteRole: post.athleteRole || 'Atleta',
-      unit: post.location,
-      locationTag: post.techniqueTag || post.location,
-      caption: post.caption,
-      imageUrl: post.mediaUrl,
-      filterStyle: post.filterStyle || 'normal',
-      likesCount: post.likesCount,
-      isLiked: Boolean(post.isLiked),
-      isSaved: Boolean(post.isSaved),
-      likedByHandles: post.likedByHandles || [],
-      reactions: post.reactions || { oss: 0, fire: 0, strength: 0, trophy: 0 },
-      timestamp: post.timestamp,
-      comments: post.comments || [],
-      updatedAt: new Date().toISOString(),
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
+/** Durable post publication. Small images fit in Firestore; larger media lives in Firebase Storage. */
+export async function syncFeedPostToFirestore(post: FeedPost): Promise<FeedPost> {
+  const db = getDb(), user = auth.currentUser;
+  if (!db || !user) throw new Error('Entre novamente para publicar.');
+  requireVerifiedGoogle(user);
+  if (!post.mediaUrl.startsWith('data:')) throw new Error('Selecione um arquivo da sua galeria.');
+  if (post.caption.length > 2200) throw new Error('A legenda pode ter até 2.200 caracteres.');
+  const media = await (await fetch(post.mediaUrl)).blob();
+  const validType = post.mediaType === 'video' ? /^video\/(mp4|webm|quicktime|ogg|x-m4v)$/i : /^image\/(jpeg|png|webp|gif|avif|heic|heif)$/i;
+  if (!validType.test(media.type)) throw new Error('Formato não suportado. Use JPG, PNG, WebP, GIF, AVIF, HEIC, MP4 ou WebM.');
+  if (media.size > (post.mediaType === 'video' ? 50 : 10)*1024*1024) throw new Error('Arquivo muito grande. Limite: 10 MB para fotos e 50 MB para vídeos.');
+  let mediaUrl=post.mediaUrl;
+  if (post.mediaUrl.length>450000 || post.mediaType==='video') {
+    const mediaRef=storageRef(getStorage(app), 'post_media/'+user.uid+'/'+post.id+'/'+(post.mediaType==='video'?'video':'photo'));
+    await uploadBytes(mediaRef,media,{contentType:media.type,cacheControl:'private,max-age=3600'});
+    mediaUrl=await getDownloadURL(mediaRef);
   }
+  if(auth.currentUser?.uid!==user.uid)throw new Error('A sessão mudou. Entre na conta original.');
+  const createdAt=post.createdAt||new Date().toISOString();
+  const persisted:FeedPost={...post,authorUid:user.uid,createdAt,mediaUrl,timestamp:new Date(createdAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})};
+  // Avoid embedding a second large image (avatar) in the same document.
+  const avatar=post.athleteAvatar||'';
+  await setDoc(doc(db, 'posts', post.id), {
+    id: post.id, authorUid:user.uid, athleteId:post.athleteId,
+    athleteName:post.athleteName, athleteHandle:post.athleteHandle,
+    athleteAvatar:avatar.length<=50000?avatar:'', athleteBelt:post.athleteBelt,
+    athleteStripes:post.athleteStripes, athleteRole:post.athleteRole||'Atleta',
+    unit:post.location, locationTag:post.techniqueTag||post.location,
+    caption:post.caption,imageUrl:mediaUrl,mediaType:post.mediaType,
+    filterStyle:post.filterStyle||'normal',likesCount:0,isLiked:false,isSaved:false,
+    likedByHandles:[],reactions:{oss:0,fire:0,strength:0,trophy:0},
+    timestamp:persisted.timestamp,createdAt,comments:[],updatedAt:new Date().toISOString(),
+  });
+  // setDoc only resolves after the backend acknowledges the write.
+  return persisted;
 }
 
 export async function deleteFeedPostFromFirestore(postId: string): Promise<void> {
@@ -433,13 +436,17 @@ export function subscribeToFirestoreCollections(callbacks: {
 
   const unsubPosts = onSnapshot(
     collection(db, 'posts'),
+    {includeMetadataChanges:true},
     (snapshot) => {
+      if(snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
       const items: FeedPost[] = [];
       snapshot.forEach((docSnap) => {
         const d = docSnap.data();
         if (d && d.id && d.athleteId) {
           items.push({
-            id: d.id,
+            id: docSnap.id,
+            authorUid: typeof d.authorUid==='string'?d.authorUid:undefined,
+            createdAt: typeof d.createdAt==='string'?d.createdAt:undefined,
             athleteId: d.athleteId,
             athleteName: d.athleteName,
             athleteHandle: d.athleteHandle,
@@ -451,7 +458,7 @@ export function subscribeToFirestoreCollections(callbacks: {
             techniqueTag: d.locationTag || undefined,
             caption: d.caption,
             mediaUrl: d.imageUrl,
-            mediaType: 'photo',
+            mediaType: d.mediaType==='video' || (typeof d.imageUrl==='string' && d.imageUrl.startsWith('data:video/')) ? 'video' : 'photo',
             filterStyle: d.filterStyle || 'normal',
             likesCount: Number(d.likesCount) || 0,
             isLiked: Boolean(d.isLiked),
@@ -470,6 +477,7 @@ export function subscribeToFirestoreCollections(callbacks: {
           });
         }
       });
+      items.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'') || b.id.localeCompare(a.id));
       callbacks.onPostsUpdate(items);
     },
     (err) => {

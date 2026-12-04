@@ -87,7 +87,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [editStripes, setEditStripes] = useState<BeltStripes>(athlete.stripes);
 
   const athletePosts = allPosts.filter(
-    (p) => p.athleteId === athlete.id || p.athleteHandle === athlete.handle
+    (p) => p.athleteId === athlete.id
   );
   const savedPosts = allPosts.filter((p) => p.isSaved);
   const displayedPosts = activeSubTab === 'my-posts' ? athletePosts : savedPosts;

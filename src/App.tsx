@@ -195,9 +195,7 @@ export default function App() {
   const [stories, setStories] = useState<StoryItem[]>(() =>
     loadFromStorage(STORAGE_KEYS.STORIES, [])
   );
-  const [posts, setPosts] = useState<FeedPost[]>(() =>
-    loadFromStorage(STORAGE_KEYS.POSTS, [])
-  );
+  const [posts, setPosts] = useState<FeedPost[]>([]);
   const [conversations, setConversations] = useState<ChatConversation[]>(() =>
     loadFromStorage(STORAGE_KEYS.CHATS, [])
   );
@@ -278,7 +276,7 @@ export default function App() {
           setAuthReady(true);
           testConnection().catch(() => {});
           unsubFirestore = subscribeToFirestoreCollections({
-            onPostsUpdate: (remotePosts) => setPosts(remotePosts),
+            onPostsUpdate: (remotePosts) => {if(attempt===generation && auth.currentUser?.uid===user.uid) setPosts(remotePosts);},
             onStoriesUpdate: (remoteStories) => setStories(remoteStories),
             onAthletesUpdate: (remoteAthletes) => setRegisteredAccounts(prev => mergeRemoteAthletesIntoAccounts(prev, remoteAthletes)),
             onScheduleUpdate: (remoteSessions) => setScheduleSessions(() => {
@@ -326,13 +324,7 @@ export default function App() {
     }
   }, [followedAthleteIds]);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.POSTS, JSON.stringify(posts));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [posts]);
+  // Posts are loaded from Firestore after login, never from an account-agnostic local cache.
 
   useEffect(() => {
     try {
@@ -675,7 +667,7 @@ export default function App() {
     catch { window.alert('Não foi possível excluir o story. Verifique as suas permissões.'); }
   };
 
-  const handleCreatePost = (input: {
+  const handleCreatePost = async (input: {
     caption: string;
     mediaUrl: string;
     mediaType: 'photo' | 'video';
@@ -684,24 +676,18 @@ export default function App() {
     filterStyle?: PostFilterStyle;
     alsoShareToStory: boolean;
   }) => {
-    setPosts((prev) => {
-      const next = createNewPost(prev, currentAthlete, {
-        caption: input.caption,
-        mediaUrl: input.mediaUrl,
-        mediaType: input.mediaType,
-        location: input.location,
-        techniqueTag: input.techniqueTag,
-        filterStyle: input.filterStyle,
-      });
-      if (auth.currentUser && next[0]) {
-        syncFeedPostToFirestore(next[0]).catch(() => {});
-      }
-      return next;
-    });
+    const user=auth.currentUser;
+    if(!user)throw new Error('Entre novamente para publicar.');
+    const id=globalThis.crypto.randomUUID();
+    const post=createNewPost([],currentAthlete,input,id)[0];
+    if(!post)throw new Error('Preencha a publicação.');
+    const saved=await syncFeedPostToFirestore(post);
+    if(auth.currentUser?.uid!==user.uid)return;
+    setPosts(prev=>[saved,...prev.filter(p=>p.id!==saved.id)]);
 
     if (input.alsoShareToStory) {
       const newStory: StoryItem = {
-        id: `story-${Date.now()}`,
+        id: `story-${id}`,
         athleteId: currentAthlete.id,
         athleteName: currentAthlete.name.split(' ')[0],
         athleteHandle: currentAthlete.handle,
@@ -709,7 +695,8 @@ export default function App() {
         athleteBelt: currentAthlete.belt,
         athleteStripes: currentAthlete.stripes,
         unit: input.location,
-        mediaUrl: input.mediaUrl,
+        mediaUrl: saved.mediaUrl,
+        mediaType: saved.mediaType,
         caption: input.caption,
         timestamp: 'Agora mesmo',
         viewed: false,
