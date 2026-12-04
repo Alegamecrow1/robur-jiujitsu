@@ -125,56 +125,12 @@ export function filterSessionsByAthleteSedeAndTurma(
 
 export const PRIMARY_ADMIN_NAME = 'Alessandro Martins';
 
-export function isPrimaryAdminIdentity(
-  identity?: {
-    name?: string;
-    handle?: string;
-    email?: string;
-  } | null
-): boolean {
-  if (!identity) return false;
-  const cleanName = (identity.name || '')
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ');
-  const cleanHandle = (identity.handle || '')
-    .trim()
-    .replace(/^@+/, '')
-    .toLowerCase();
-  const cleanEmail = (identity.email || '').trim().toLowerCase();
-
-  if (
-    cleanName === 'alessandro martins' ||
-    cleanName.startsWith('alessandro martins ')
-  ) {
-    return true;
-  }
-  if (
-    cleanHandle === 'alessandro.martins' ||
-    cleanHandle === 'alessandromartins' ||
-    cleanHandle === 'alessandro_martins' ||
-    cleanHandle === 'alessandro.robur'
-  ) {
-    return true;
-  }
-  if (
-    cleanEmail === 'alemqsantos@gmail.com' ||
-    cleanEmail === 'alessandro.martins@gmail.com' ||
-    cleanEmail === 'alessandromartins@gmail.com'
-  ) {
-    return true;
-  }
-  return false;
+export function isPrimaryAdminIdentity(identity?: { name?: string; handle?: string; email?: string; isPrimaryAdmin?: boolean } | null): boolean {
+  return identity?.isPrimaryAdmin === true;
 }
 
-export function isAthleteAdmin(
-  athlete?: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin'> | null
-): boolean {
-  if (!athlete) return false;
-  if (athlete.isAdmin) return true;
-  return isPrimaryAdminIdentity(athlete);
+export function isAthleteAdmin(athlete?: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin' | 'isPrimaryAdmin'> | null): boolean {
+  return athlete?.isAdmin === true || athlete?.isPrimaryAdmin === true;
 }
 
 export function computeVisibleAthleteRole(
@@ -196,7 +152,7 @@ export function computeVisibleAthleteRole(
 export function getVisibleAthleteRole(
   athlete?: Pick<
     AthleteProfile,
-    'belt' | 'isAdmin' | 'name' | 'handle' | 'email'
+    'belt' | 'isAdmin' | 'name' | 'handle' | 'email' | 'isPrimaryAdmin'
   > | null
 ): AthleteProfile['role'] {
   if (!athlete) return 'Atleta';
@@ -204,8 +160,8 @@ export function getVisibleAthleteRole(
 }
 
 export function canRemoveAdminStatus(
-  actor?: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin'> | null,
-  target?: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin'> | null
+  actor?: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin' | 'isPrimaryAdmin'> | null,
+  target?: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin' | 'isPrimaryAdmin'> | null
 ): boolean {
   if (!actor || !target) return false;
   if (isPrimaryAdminIdentity(target)) return false;
@@ -217,7 +173,6 @@ export function createRegisteredAthleteAccount(
     name: string;
     handle: string;
     email: string;
-    password: string;
     unit: AcademyUnit;
     belt: BeltColor;
     stripes: BeltStripes;
@@ -235,13 +190,8 @@ export function createRegisteredAthleteAccount(
   const cleanHandle = sanitizeHandle(input.handle, cleanName);
   const cleanEmail =
     input.email.trim().toLowerCase() || `${cleanHandle}@gmail.com`;
-  const grantedAdmin =
-    Boolean(input.isAdmin) ||
-    isPrimaryAdminIdentity({
-      name: cleanName,
-      handle: cleanHandle,
-      email: cleanEmail,
-    });
+  // This factory does not infer privileges from profile names or emails.
+  const grantedAdmin = Boolean(input.isAdmin);
 
   const resolvedTurma: TurmaGroupCategory =
     input.turmaCategory ||
@@ -288,27 +238,8 @@ export function createRegisteredAthleteAccount(
   return {
     athlete,
     email: cleanEmail,
-    password: input.password,
     createdAt: new Date().toISOString(),
   };
-}
-
-export function authenticateRegisteredAccount(
-  accounts: RegisteredAthleteAccount[],
-  identifier: string,
-  password: string
-): RegisteredAthleteAccount | null {
-  const cleanId = identifier.trim().replace(/^@+/, '').toLowerCase();
-  if (!cleanId || !password) return null;
-
-  return (
-    accounts.find(
-      (acc) =>
-        (acc.email.toLowerCase() === cleanId ||
-          acc.athlete.handle.toLowerCase() === cleanId) &&
-        acc.password === password
-    ) || null
-  );
 }
 
 export function toggleFollowAthlete(
@@ -692,7 +623,7 @@ export function getSessionWeekdays(dayOfWeekStr: string): number[] {
 }
 
 export function canChangeDateTrainingStatus(
-  actor?: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin'> | null
+  actor?: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin' | 'isPrimaryAdmin'> | null
 ): boolean {
   return isPrimaryAdminIdentity(actor);
 }
@@ -705,7 +636,7 @@ export interface DateTrainingMutationResult {
 
 export function setCalendarDateTrainingStatus(
   overrides: Record<string, CalendarDateTrainingOverride>,
-  actor: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin'> | null,
+  actor: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin' | 'isPrimaryAdmin'> | null,
   dateIso: string,
   hasTraining: boolean,
   note?: string,
@@ -1445,7 +1376,7 @@ export function getVisibleConfirmedCheckInsForSede(
 }
 
 export function canModifyTrainingSchedule(
-  actor?: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin'> | null
+  actor?: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin' | 'isPrimaryAdmin'> | null
 ): boolean {
   return isAthleteAdmin(actor);
 }
@@ -1715,7 +1646,7 @@ export interface AdminAccountMutationResult {
 
 export function adminUpdateAthleteAccount(
   accounts: RegisteredAthleteAccount[],
-  actor: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin'> | null,
+  actor: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin' | 'isPrimaryAdmin'> | null,
   targetAthleteId: string,
   updates: {
     belt?: BeltColor;
@@ -1816,7 +1747,7 @@ export function adminUpdateAthleteAccount(
 
 export function adminDeleteAthleteAccount(
   accounts: RegisteredAthleteAccount[],
-  actor: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin'> | null,
+  actor: Pick<AthleteProfile, 'name' | 'handle' | 'email' | 'isAdmin' | 'isPrimaryAdmin'> | null,
   targetAthleteId: string
 ): AdminAccountMutationResult {
   if (!isAthleteAdmin(actor)) {

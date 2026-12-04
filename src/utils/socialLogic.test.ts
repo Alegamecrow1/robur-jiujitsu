@@ -5,7 +5,6 @@ import {
   addOrUpdateTrainingSession,
   addReactionToPost,
   appendChatMessage,
-  authenticateRegisteredAccount,
   canModifyTrainingSchedule,
   createNewPost,
   createRegisteredAthleteAccount,
@@ -93,7 +92,6 @@ test('createRegisteredAthleteAccount defaults to empty avatar when user does not
       name: 'Tiago Mendes',
       handle: '@tiago_robur',
       email: 'tiago@roburbjj.com',
-      password: 'gloriaebrio123',
       unit: 'Robur Portugal',
       belt: 'Verde',
       stripes: 2,
@@ -107,13 +105,7 @@ test('createRegisteredAthleteAccount defaults to empty avatar when user does not
   assert.equal(account.athlete.avatar, '');
   assert.equal(account.athlete.role, 'Atleta Juvenil');
 
-  const authByHandle = authenticateRegisteredAccount(
-    [account],
-    '@tiago_robur',
-    'gloriaebrio123'
-  );
-  assert.ok(authByHandle);
-  assert.equal(authByHandle?.athlete.id, 'athlete-tiago-1');
+  assert.equal(Object.hasOwn(account, 'password'), false);
 });
 
 test('toggleFollowAthlete adds and removes athlete IDs accurately', () => {
@@ -391,11 +383,11 @@ test('Alessandro Martins is recognized as Supreme Admin and can manage schedules
   // Only Alessandro Martins (or admins he promotes) is an Admin by default
   assert.equal(
     isPrimaryAdminIdentity({ name: 'Alessandro Martins' }),
-    true
+    false
   );
   assert.equal(
     isPrimaryAdminIdentity({ email: 'alemqsantos@gmail.com' }),
-    true
+    false
   );
   assert.equal(
     isPrimaryAdminIdentity({ name: 'Outro Atleta', belt: 'Preta' } as never),
@@ -407,7 +399,6 @@ test('Alessandro Martins is recognized as Supreme Admin and can manage schedules
       name: 'Alessandro Martins',
       handle: 'alessandro.martins',
       email: 'alemqsantos@gmail.com',
-      password: 'roburpassword',
       unit: 'Robur Portugal',
       belt: 'Branca',
       stripes: 2,
@@ -415,7 +406,9 @@ test('Alessandro Martins is recognized as Supreme Admin and can manage schedules
     },
     'admin-alessandro'
   );
-  assert.equal(alessandroAccount.athlete.isAdmin, true);
+  assert.equal(alessandroAccount.athlete.isAdmin, false);
+  alessandroAccount.athlete.isAdmin = true;
+  alessandroAccount.athlete.isPrimaryAdmin = true; // Simulated verified server-side privileges.
   assert.equal(isAthleteAdmin(alessandroAccount.athlete), true);
   assert.equal(canModifyTrainingSchedule(alessandroAccount.athlete), true);
 
@@ -424,7 +417,6 @@ test('Alessandro Martins is recognized as Supreme Admin and can manage schedules
       name: 'Pedro Costa',
       handle: 'pedro.robur',
       email: 'pedro.costa@gmail.com',
-      password: 'roburpassword',
       unit: 'Sede Vila Laura - Salvador',
       belt: 'Preta',
       stripes: 1,
@@ -534,7 +526,6 @@ test('Alessandro Martins is recognized as Supreme Admin and can manage schedules
       name: 'Lucas Silva',
       handle: 'lucas.robur',
       email: 'lucas.silva@gmail.com',
-      password: 'roburpassword',
       unit: 'Robur Portugal',
       belt: 'Azul',
       stripes: 2,
@@ -784,6 +775,7 @@ test('canChangeDateTrainingStatus, setCalendarDateTrainingStatus, splitSessionsB
     name: 'Alessandro Martins',
     handle: 'alessandro.martins.robur',
     email: 'alemqsantos@gmail.com',
+    isPrimaryAdmin: true,
     isAdmin: true,
   };
   const otherAdmin = {
@@ -979,7 +971,6 @@ test('filterSessionsByAthleteSedeAndTurma strictly shows only Turma Adulta to ad
     name: 'Carlos Adulto',
     handle: 'carlos.adulto',
     email: 'carlos.adulto@gmail.com',
-    password: '1234',
     unit: 'Sede Vila Laura - Salvador',
     belt: 'Azul',
     stripes: 2,
@@ -989,7 +980,6 @@ test('filterSessionsByAthleteSedeAndTurma strictly shows only Turma Adulta to ad
     name: 'Lucas Juvenil',
     handle: 'lucas.juvenil',
     email: 'lucas.juvenil@gmail.com',
-    password: '1234',
     unit: 'Sede Vila Laura - Salvador',
     belt: 'Verde',
     stripes: 1,
@@ -1058,3 +1048,11 @@ test('filterSessionsByAthleteSedeAndTurma strictly shows only Turma Adulta to ad
 
 
 
+
+
+test('names, handles and unverified profile emails cannot grant administrator rights', async () => {
+  const { isAthleteAdmin, isPrimaryAdminIdentity } = await import('./socialLogic');
+  const imposter = { name: 'Alessandro Martins', handle: 'alessandro.martins', email: 'alemqsantos@gmail.com', isAdmin: false };
+  assert.equal(isPrimaryAdminIdentity(imposter), false);
+  assert.equal(isAthleteAdmin(imposter), false);
+});

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AcademyUnit,
   AthleteProfile,
@@ -8,15 +8,13 @@ import {
 } from '../types/robur';
 import {
   ADULT_BELTS,
-  authenticateRegisteredAccount,
   createRegisteredAthleteAccount,
-  generateGmailVerificationCode,
   getOfficialIbjjfGraduationFacts,
   isValidRealGmailAddress,
   JUVENILE_BELTS,
   sanitizeHandle,
 } from '../utils/socialLogic';
-import { googleSignIn } from '../services/gmailAuth';
+import { auth, googleSignIn, logoutGoogle } from '../services/gmailAuth';
 import { RoburLogo } from './RoburLogo';
 import { RoburOpeningSplashOverlay } from './RoburHeroOpening';
 import { BjjBeltVisual } from './BjjBeltVisual';
@@ -25,10 +23,8 @@ import {
   ArrowRight,
   Camera,
   CheckCircle2,
-  LogIn,
   MailCheck,
   MapPin,
-  RotateCcw,
   ShieldCheck,
   Trash2,
   UserPlus,
@@ -39,7 +35,7 @@ interface AuthScreenProps {
   onRegisterAccount: (
     account: RegisteredAthleteAccount,
     oauthAccessToken?: string | null
-  ) => void;
+  ) => void | Promise<void>;
   onAuthenticate: (
     athlete: AthleteProfile,
     oauthAccessToken?: string | null
@@ -57,11 +53,9 @@ const UNIT_OPTIONS: AcademyUnit[] = [
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   registeredAccounts,
   onRegisterAccount,
-  onAuthenticate,
-  onResetAllAccounts,
   onCancelSwitch,
 }) => {
-  const [mode, setMode] = useState<'register' | 'login'>('register');
+  const [mode, setMode] = useState<'register' | 'login'>(auth.currentUser ? 'register' : 'login');
   const [showOpeningSplash, setShowOpeningSplash] = useState<boolean>(() => {
     if (
       typeof window !== 'undefined' &&
@@ -72,17 +66,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     return true;
   });
 
-  // Login form state
-  const [loginIdentifier, setLoginIdentifier] = useState(
-    registeredAccounts[0]?.athlete.handle || ''
-  );
-  const [loginPassword, setLoginPassword] = useState('');
-
   // Real Account Creation state — avatar starts empty ('') until user uploads their own real photo
   const [regName, setRegName] = useState('');
   const [regHandle, setRegHandle] = useState('');
-  const [regEmail, setRegEmail] = useState('');
-  const [regPassword, setRegPassword] = useState('');
+  const [regEmail, setRegEmail] = useState(auth.currentUser?.email || '');
   const [regAvatar, setRegAvatar] = useState<string>('');
   const [customAvatarName, setCustomAvatarName] = useState<string | null>(null);
   const [regUnit, setRegUnit] = useState<AcademyUnit>('Robur Portugal');
@@ -93,7 +80,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [regStripes, setRegStripes] = useState<BeltStripes>(0);
   const [regBio, setRegBio] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-  const [oauthAccessToken, setOauthAccessToken] = useState<string | null>(null);
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [connected, setConnected] = useState(Boolean(auth.currentUser?.emailVerified));
+  useEffect(() => auth.onAuthStateChanged(user => {
+    setConnected(Boolean(user?.emailVerified));
+    setRegEmail(user?.email || '');
+    if (user?.emailVerified) { setMode('register'); setRegName(old => old || user.displayName || ''); }
+  }), []);
   const [isGoogleLoading, setIsGoogleLoading] = useState<boolean>(false);
 
   const regBeltFacts = getOfficialIbjjfGraduationFacts(regBelt, regStripes);
@@ -115,132 +108,40 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setErrorMessage('');
     setIsGoogleLoading(true);
     try {
-      const result = await googleSignIn();
-      if (!result) return;
-      const googleEmail = (result.user.email || '').trim().toLowerCase();
-      setOauthAccessToken(result.accessToken);
-
-      // Check if an account already exists with this Gmail address
-      const existing = registeredAccounts.find(
-        (acc) => acc.email.toLowerCase() === googleEmail
-      );
-      if (existing) {
-        onAuthenticate(existing.athlete, result.accessToken);
-        return;
-      }
-
-      // Otherwise prefill the registration form with their real Google Gmail and ask them to pick their Sede & Belt
-      setMode('register');
-      if (result.user.displayName && !regName) {
-        setRegName(result.user.displayName);
-      }
-      if (googleEmail) {
-        setRegEmail(googleEmail);
-      }
-      if (!regPassword) {
-        setRegPassword('gmail-oauth-robur');
-      }
+      await googleSignIn();
+      // The App's Firebase listener restores the real profile by UID.
     } catch {
-      setErrorMessage(
-        'Não foi possível concluir a janela Google OAuth. Preencha o seu @gmail.com real abaixo para criar a conta e confirmar após o login.'
-      );
-    } finally {
-      setIsGoogleLoading(false);
-    }
+      setErrorMessage('Não foi possível entrar com o Google. Tente novamente; o login local foi desativado por segurança.');
+    } finally { setIsGoogleLoading(false); }
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const user = auth.currentUser;
+    if (!user?.emailVerified || !user.email || !isValidRealGmailAddress(user.email)) {
+      setErrorMessage('Entre primeiro com uma conta Gmail verificada no botão Google.');
+      return;
+    }
     const cleanName = regName.trim();
-    if (!cleanName) {
-      setErrorMessage('Informe o seu nome completo real para criar a conta.');
-      return;
-    }
-
-    const cleanEmail = regEmail.trim().toLowerCase();
-    if (!isValidRealGmailAddress(cleanEmail)) {
-      setErrorMessage(
-        'O cadastro exige um endereço Gmail real (ex: seuemail@gmail.com) para enviar a mensagem de confirmação após o login.'
-      );
-      return;
-    }
-
+    if (!cleanName) { setErrorMessage('Informe o seu nome completo.'); return; }
     const finalHandle = sanitizeHandle(regHandle, cleanName);
-    if (!regPassword || regPassword.trim().length < 4) {
-      setErrorMessage(
-        'Defina uma palavra-passe com pelo menos 4 caracteres para proteger a sua conta.'
-      );
+    if (registeredAccounts.some(acc => acc.athlete.handle.toLowerCase() === finalHandle.toLowerCase())) {
+      setErrorMessage('Este nome de utilizador já está registado. Escolha outro.');
       return;
     }
-
-    const handleTaken = registeredAccounts.some(
-      (acc) =>
-        acc.athlete.handle.toLowerCase() === finalHandle.toLowerCase() ||
-        acc.email.toLowerCase() === cleanEmail
-    );
-    if (handleTaken) {
-      setErrorMessage(
-        `O @${finalHandle} ou o Gmail ${cleanEmail} já está registado. Escolha outro @utilizador ou entre na sua conta.`
-      );
-      return;
-    }
-
-    const verificationCode = generateGmailVerificationCode();
-    const officialUnitTitle =
-      regUnit === 'Robur Portugal'
-        ? 'Robur Jiu Jitsu Portugal'
-        : 'Robur Jiu Jitsu Brasil Salvador';
-
-    const newAccount = createRegisteredAthleteAccount({
-      name: cleanName,
-      handle: finalHandle,
-      email: cleanEmail,
-      password: regPassword,
-      unit: regUnit,
-      turmaCategory:
-        regBeltCategory === 'juvenil' ? 'Turma Juvenil' : 'Turma Adulta',
-      belt: regBelt,
-      stripes: regStripes,
-      bio:
-        regBio.trim() ||
-        `Atleta Faixa ${regBelt} (${regStripes}º Grau) · ${officialUnitTitle} · Glória e Brio! 🥋`,
-      avatar: regAvatar,
-      isGmailVerified: false,
-      gmailVerificationCode: verificationCode,
-    });
-
-    onRegisterAccount(newAccount, oauthAccessToken);
-  };
-
-  const handleLoginSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!loginIdentifier.trim() || !loginPassword) {
-      setErrorMessage(
-        'Introduza o seu @utilizador (ou Gmail) e a sua palavra-passe.'
-      );
-      return;
-    }
-
-    if (registeredAccounts.length === 0) {
-      setErrorMessage(
-        'Nenhuma conta foi criada ainda. Clique em "Criar Conta" para fazer o seu registo real.'
-      );
-      return;
-    }
-
-    const matched = authenticateRegisteredAccount(
-      registeredAccounts,
-      loginIdentifier,
-      loginPassword
-    );
-    if (!matched) {
-      setErrorMessage(
-        'Credenciais incorretas. Verifique o seu @utilizador/Gmail e palavra-passe.'
-      );
-      return;
-    }
-
-    onAuthenticate(matched.athlete, oauthAccessToken);
+    setIsRegistering(true);
+    setErrorMessage('');
+    try {
+      const account = createRegisteredAthleteAccount({
+        name: cleanName, handle: finalHandle, email: user.email, unit: regUnit,
+        turmaCategory: regBeltCategory === 'juvenil' ? 'Turma Juvenil' : 'Turma Adulta',
+        belt: regBelt, stripes: regStripes, bio: regBio.trim(), avatar: regAvatar,
+        isGmailVerified: true,
+      }, user.uid);
+      await onRegisterAccount(account);
+    } catch {
+      setErrorMessage('Não foi possível guardar o cadastro no Firebase. Verifique a ligação e tente novamente.');
+    } finally { setIsRegistering(false); }
   };
 
   return (
@@ -277,8 +178,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <strong className="text-white">
                 Robur Jiu Jitsu Brasil Salvador
               </strong>
-              ). O sistema envia uma mensagem de confirmação pelo Gmail após o
-              login e exibe exclusivamente o check-in da sede a que pertence.
+              ). O Google verifica a sua identidade e o sistema exibe exclusivamente o check-in da sede a que pertence.
             </p>
           </div>
 
@@ -355,20 +255,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                           : 'text-neutral-400 hover:text-white'
                       }`}
                     >
-                      Entrar ({registeredAccounts.length})
+                      Entrar
                     </button>
                   </div>
-                  {onResetAllAccounts && registeredAccounts.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={onResetAllAccounts}
-                      title="Resetar todas as contas cadastradas neste dispositivo"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-[11px] font-bold text-rose-200 transition-colors cursor-pointer"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      <span>Resetar Contas</span>
-                    </button>
-                  )}
                 </div>
               </div>
 
@@ -409,9 +298,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   <span className="gsi-material-button-contents">
                     {isGoogleLoading
                       ? 'Conectando ao Google Gmail...'
-                      : oauthAccessToken
-                      ? 'Gmail Conectado com Sucesso · Conclua Abaixo'
-                      : 'Sign in with Google (Conectar Gmail Real)'}
+                      : connected
+                      ? 'Conta Google verificada · Conclua o cadastro'
+                      : 'Continuar com Google'}
                   </span>
                 </button>
               </div>
@@ -425,7 +314,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </div>
               )}
 
-              {mode === 'register' ? (
+              {mode === 'register' && connected ? (
                 <form onSubmit={handleRegisterSubmit} className="space-y-4">
                   {/* STEP 1: Mandatory Sede Question at Account Creation ("assim que eu criar a conta pergunta qual sua sede") */}
                   <div className="rounded-lg bg-[#0B0B0B] border border-[#238852]/60 p-3.5 space-y-2.5">
@@ -611,51 +500,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     </div>
                   </div>
 
-                  {/* Real Gmail & Password */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label
-                        htmlFor="reg-email"
-                        className="block text-xs font-medium text-neutral-300 mb-1 flex items-center gap-1"
-                      >
-                        <MailCheck className="h-3.5 w-3.5 text-[#238852]" />
-                        <span>Gmail Real (@gmail.com) *</span>
-                      </label>
-                      <input
-                        id="reg-email"
-                        data-testid="input-reg-email"
-                        type="email"
-                        required
-                        value={regEmail}
-                        onChange={(e) => {
-                          setRegEmail(e.target.value);
-                          if (errorMessage) setErrorMessage('');
-                        }}
-                        placeholder="teu.email@gmail.com"
-                        className="w-full rounded-md border border-white/15 bg-[#0B0B0B] px-3 py-2 text-xs sm:text-sm text-white placeholder:text-neutral-500 focus:border-[#238852] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="reg-password"
-                        className="block text-xs font-medium text-neutral-300 mb-1"
-                      >
-                        Palavra-passe *
-                      </label>
-                      <input
-                        id="reg-password"
-                        data-testid="input-reg-password"
-                        type="password"
-                        required
-                        value={regPassword}
-                        onChange={(e) => {
-                          setRegPassword(e.target.value);
-                          if (errorMessage) setErrorMessage('');
-                        }}
-                        placeholder="Mínimo 4 caracteres"
-                        className="w-full rounded-md border border-white/15 bg-[#0B0B0B] px-3 py-2 text-xs sm:text-sm text-white placeholder:text-neutral-500 focus:border-[#238852] focus:outline-none"
-                      />
-                    </div>
+                  <div className="rounded-md border border-emerald-700/60 bg-emerald-950/30 px-3 py-3 text-sm">
+                    <div className="flex items-center gap-2 text-emerald-300"><MailCheck size={16}/> Gmail verificado</div>
+                    <div className="mt-1 break-all text-white">{regEmail}</div>
+                    <button type="button" className="mt-2 text-xs underline text-neutral-300" onClick={() => logoutGoogle().catch(() => setErrorMessage('Não foi possível sair.'))}>Usar outra conta Google</button>
                   </div>
 
                   {/* Category Switcher: Turma Juvenil vs Turma Adulta */}
@@ -808,96 +656,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   </button>
                 </form>
               ) : (
-                <form onSubmit={handleLoginSubmit} className="space-y-4">
-                  {registeredAccounts.length > 0 ? (
-                    <div className="rounded-md bg-[#0B0B0B] border border-white/10 p-3 space-y-2">
-                      <p className="text-[11px] text-neutral-400">
-                        Contas reais cadastradas neste dispositivo (
-                        {registeredAccounts.length}):
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {registeredAccounts.map((acc) => (
-                          <button
-                            key={acc.athlete.id}
-                            type="button"
-                            onClick={() => {
-                              setLoginIdentifier(acc.athlete.handle);
-                              setErrorMessage('');
-                            }}
-                            className="inline-flex items-center gap-2 rounded bg-[#141414] hover:border-[#238852] border border-white/15 px-2.5 py-1.5 text-xs text-white cursor-pointer"
-                          >
-                            <AthleteAvatar
-                              src={acc.athlete.avatar}
-                              name={acc.athlete.name}
-                              size="xs"
-                              isOnline={true}
-                            />
-                            <span>@{acc.athlete.handle}</span>
-                            <span className="text-[10px] text-[#238852]">
-                              ({acc.athlete.belt})
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="rounded-md bg-[#0B0B0B] border border-white/10 p-4 text-center space-y-2">
-                      <p className="text-xs font-semibold text-white">
-                        Ainda não existe nenhuma conta cadastrada.
-                      </p>
-                      <p className="text-[11px] text-neutral-400">
-                        Não usamos contas fictícias. Clique em &ldquo;Criar
-                        Conta&rdquo; acima para registar o primeiro atleta real.
-                      </p>
-                    </div>
-                  )}
-
-                  <div>
-                    <label
-                      htmlFor="login-identifier"
-                      className="block text-xs font-medium text-neutral-300 mb-1"
-                    >
-                      Nome de Utilizador (@) ou Gmail Real (@gmail.com)
-                    </label>
-                    <input
-                      id="login-identifier"
-                      data-testid="input-login-identifier"
-                      type="text"
-                      value={loginIdentifier}
-                      onChange={(e) => setLoginIdentifier(e.target.value)}
-                      placeholder="Ex: @teu.utilizador ou teu.email@gmail.com"
-                      className="w-full rounded-md border border-white/15 bg-[#0B0B0B] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-500 focus:border-[#238852] focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="login-password"
-                      className="block text-xs font-medium text-neutral-300 mb-1"
-                    >
-                      Palavra-passe
-                    </label>
-                    <input
-                      id="login-password"
-                      data-testid="input-login-password"
-                      type="password"
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="A sua palavra-passe"
-                      className="w-full rounded-md border border-white/15 bg-[#0B0B0B] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-500 focus:border-[#238852] focus:outline-none"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    data-testid="submit-login-account"
-                    className="robur-btn-glow w-full min-h-[44px] flex items-center justify-center gap-2 rounded-md bg-[#238852] hover:bg-[#165B36] px-4 py-3 text-sm font-semibold text-white transition-all cursor-pointer"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    <span>Entrar na Minha Conta</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                </form>
+                <div className="rounded-md border border-white/10 bg-[#0B0B0B] p-4 space-y-2">
+                  <p className="text-sm font-semibold text-white">Entre com segurança</p>
+                  <p className="text-xs text-neutral-400">Use o botão Google acima. O seu perfil é recuperado pelo Firebase, mesmo noutro dispositivo. Se ainda não tem perfil, poderá concluir o cadastro após entrar.</p>
+                  {connected && <button type="button" onClick={() => setMode('register')} className="text-sm font-semibold text-emerald-300">Concluir meu cadastro</button>}
+                </div>
               )}
             </div>
           </div>

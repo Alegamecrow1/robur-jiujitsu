@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null && request.auth.token.email_verified == true;
     }
 
     function isOwner(userId) {
@@ -248,11 +248,17 @@ service cloud.firestore {
       allow create: if isAuthenticated() &&
         isValidFeedPost(request.resource.data) &&
         request.resource.data.id == postId &&
-        request.resource.data.authorUid == request.auth.uid;
+        request.resource.data.authorUid == request.auth.uid &&
+        exists(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)) &&
+        get(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.uid == request.auth.uid;
+      // Only the authenticated author or an authorized administrator may edit the document.
+      // Reactions/comments from other members must use separate UID-owned documents in a future migration.
       allow update: if isAuthenticated() &&
+        (resource.data.authorUid == request.auth.uid || isAdmin()) &&
         isValidFeedPost(request.resource.data) &&
         request.resource.data.id == resource.data.id &&
         request.resource.data.authorUid == resource.data.authorUid &&
+        request.resource.data.athleteId == resource.data.athleteId &&
         request.resource.data.unit == resource.data.unit;
       allow delete: if isAuthenticated() &&
         (resource.data.authorUid == request.auth.uid || isAdmin());
@@ -263,11 +269,17 @@ service cloud.firestore {
       allow create: if isAuthenticated() &&
         isValidStory(request.resource.data) &&
         request.resource.data.id == storyId &&
-        request.resource.data.authorUid == request.auth.uid;
+        request.resource.data.authorUid == request.auth.uid &&
+        exists(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)) &&
+        get(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.uid == request.auth.uid;
+      // Only the authenticated author or an authorized administrator may edit the document.
+      // Reactions/comments from other members must use separate UID-owned documents in a future migration.
       allow update: if isAuthenticated() &&
+        (resource.data.authorUid == request.auth.uid || isAdmin()) &&
         isValidStory(request.resource.data) &&
         request.resource.data.id == resource.data.id &&
         request.resource.data.authorUid == resource.data.authorUid &&
+        request.resource.data.athleteId == resource.data.athleteId &&
         request.resource.data.unit == resource.data.unit;
       allow delete: if isAuthenticated() &&
         (resource.data.authorUid == request.auth.uid || isAdmin());

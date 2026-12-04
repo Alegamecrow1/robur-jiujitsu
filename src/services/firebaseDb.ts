@@ -5,6 +5,11 @@ import {
   setLogLevel,
   doc,
   getDoc,
+  query,
+  where,
+  writeBatch,
+  getDocFromServer,
+  getDocsFromServer,
   setDoc,
   deleteDoc,
   collection,
@@ -20,7 +25,7 @@ import {
   StoryItem,
   TrainingClassSession,
 } from '../types/robur';
-import { isAthleteAdmin } from '../utils/socialLogic';
+import type { User } from 'firebase/auth';
 
 let cachedDb: Firestore | null = null;
 
@@ -119,6 +124,69 @@ export async function testConnection(): Promise<boolean> {
   }
 }
 
+// Only trust Firebase's authenticated UID, never a cached profile/email.
+const PRIMARY_ADMIN_EMAIL = 'alemqsantos@gmail.com';
+function requireVerifiedGoogle(user: User) {
+  if (auth.currentUser?.uid !== user.uid || !user.emailVerified || !user.email || !user.providerData.some(p => p.providerId === 'google.com')) {
+    throw new Error('É necessário entrar com a sua conta Google verificada.');
+  }
+}
+async function verifiedPrivileges(user: User) {
+  requireVerifiedGoogle(user);
+  const db = getDb();
+  if (!db) throw new Error('Firebase indisponível.');
+  const isPrimaryAdmin = user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL;
+  const role = isPrimaryAdmin ? null : await getDocFromServer(doc(db, 'admins', user.uid));
+  return { isPrimaryAdmin, isAdmin: isPrimaryAdmin || Boolean(role?.exists()) };
+}
+export async function loadAuthenticatedAthlete(user: User): Promise<AthleteProfile | null> {
+  requireVerifiedGoogle(user);
+  const db = getDb();
+  if (!db) throw new Error('Firebase indisponível.');
+  const privateProfile = await getDocFromServer(doc(db, 'users_private', user.uid));
+  const oldId = privateProfile.data()?.athleteId;
+  let profile = typeof oldId === 'string' && oldId ? await getDocFromServer(doc(db, 'athletes_public', oldId)) : null;
+  if (!profile?.exists() || profile.data()?.uid !== user.uid) {
+    const owned = await getDocsFromServer(query(collection(db, 'athletes_public'), where('uid', '==', user.uid)));
+    if (owned.size > 1) throw new Error('Há mais de um perfil associado à sua conta. Contacte a administração.');
+    if (owned.empty) return null;
+    profile = owned.docs[0];
+  }
+  const d = profile.data();
+  if (!d || d.uid !== user.uid) throw new Error('Perfil não autorizado.');
+  const privileges = await verifiedPrivileges(user);
+  return {
+    id: profile.id, name: d.name, handle: d.handle, email: user.email || '',
+    role: d.role || 'Atleta', avatar: d.avatar || '', belt: d.belt, stripes: d.stripes,
+    unit: d.unit, bio: d.bio || '', statusNoTatame: 'Pronto para o treino · Oss!',
+    stats: { followersCount: 0, followingCount: 0 }, isOnline: true,
+    isGmailVerified: true, ...privileges,
+  };
+}
+export async function registerAuthenticatedAthlete(user: User, athlete: AthleteProfile): Promise<AthleteProfile> {
+  requireVerifiedGoogle(user);
+  const db = getDb();
+  if (!db) throw new Error('Firebase indisponível.');
+  const existing = await loadAuthenticatedAthlete(user);
+  if (existing) return existing;
+  const privileges = await verifiedPrivileges(user);
+  const profile: AthleteProfile = { ...athlete, id: user.uid, email: user.email || '',
+    isGmailVerified: true, gmailVerificationCode: undefined, ...privileges };
+  const batch = writeBatch(db);
+  const updatedAt = new Date().toISOString();
+  batch.set(doc(db, 'athletes_public', user.uid), {
+    id: user.uid, uid: user.uid, name: profile.name, handle: profile.handle,
+    avatar: profile.avatar || '', belt: profile.belt, stripes: profile.stripes,
+    unit: profile.unit, role: profile.role, bio: profile.bio || '',
+    isAdmin: profile.isAdmin, updatedAt,
+  });
+  batch.set(doc(db, 'users_private', user.uid), {
+    uid: user.uid, email: user.email, athleteId: user.uid, isGmailVerified: true, updatedAt,
+  });
+  await batch.commit();
+  return profile;
+}
+
 export async function syncAthletePublicToFirestore(
   athlete: AthleteProfile,
   email?: string,
@@ -129,6 +197,8 @@ export async function syncAthletePublicToFirestore(
   if (!db || !uid) return;
 
   const publicPath = `athletes_public/${athlete.id}`;
+  const existing = await getDocFromServer(doc(db, 'athletes_public', athlete.id));
+  if (!existing.exists() || existing.data().uid !== uid) throw new Error('Perfil não autorizado.');
   const nowIso = new Date().toISOString();
 
   try {
@@ -143,7 +213,7 @@ export async function syncAthletePublicToFirestore(
       unit: athlete.unit,
       role: athlete.role,
       bio: athlete.bio || '',
-      isAdmin: isAthleteAdmin(athlete),
+      isAdmin: Boolean(existing.data().isAdmin),
       updatedAt: nowIso,
     });
   } catch (err) {
@@ -225,6 +295,12 @@ export async function deleteFeedPostFromFirestore(
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }
+}
+
+export async function deleteStoryFromFirestore(storyId: string): Promise<void> {
+  const db = getDb();
+  if (!db || !auth.currentUser) throw new Error('Autenticação necessária.');
+  await deleteDoc(doc(db, 'stories', storyId));
 }
 
 export async function syncStoryToFirestore(story: StoryItem): Promise<void> {
@@ -494,7 +570,6 @@ export function mergeRemoteAthletesIntoAccounts(
       byId.set(remote.id, {
         athlete: remote,
         email: '',
-        password: '',
         createdAt: new Date().toISOString().slice(0, 10),
       });
       changed = true;

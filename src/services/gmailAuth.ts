@@ -15,30 +15,22 @@ export const app =
 export const auth = getAuth(app);
 
 const provider = new GoogleAuthProvider();
-for (const scope of SCOPES) {
-  provider.addScope(scope);
-}
+// Authentication only: no Gmail mailbox/send access requested.
 provider.setCustomParameters({
   prompt: 'select_account',
 });
 
 // Flag to indicate if we are in the middle of a sign-in flow.
-let isSigningIn = false;
 // Cache the OAuth access token strictly in memory (NEVER in localStorage or sessionStorage).
 let cachedAccessToken: string | null = null;
 
 export const initAuth = (
-  onAuthSuccess?: (user: User, token: string) => void,
+  onAuthSuccess?: (user: User, token: string | null) => void,
   onAuthFailure?: () => void
 ) => {
   return onAuthStateChanged(auth, async (user: User | null) => {
-    if (user) {
-      if (cachedAccessToken) {
-        if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
-      } else if (!isSigningIn) {
-        cachedAccessToken = null;
-        if (onAuthFailure) onAuthFailure();
-      }
+    if (user && user.emailVerified && user.providerData.some(p => p.providerId === 'google.com')) {
+      onAuthSuccess?.(user, cachedAccessToken);
     } else {
       cachedAccessToken = null;
       if (onAuthFailure) onAuthFailure();
@@ -48,23 +40,20 @@ export const initAuth = (
 
 export const googleSignIn = async (): Promise<{
   user: User;
-  accessToken: string;
+  accessToken: string | null;
 } | null> => {
   try {
-    isSigningIn = true;
     const result = await signInWithPopup(auth, provider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (!credential?.accessToken) {
-      throw new Error('Não foi possível obter o token de acesso do Gmail via Google OAuth.');
+    if (!result.user.emailVerified || !result.user.email) {
+      await auth.signOut();
+      throw new Error('Use uma conta Google com e-mail verificado.');
     }
-
-    cachedAccessToken = credential.accessToken;
+    cachedAccessToken = credential?.accessToken ?? null;
     return { user: result.user, accessToken: cachedAccessToken };
   } catch (error) {
     console.error('Erro no login com Google Gmail:', error);
     throw error;
-  } finally {
-    isSigningIn = false;
   }
 };
 

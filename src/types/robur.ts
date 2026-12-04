@@ -73,12 +73,13 @@ export interface AthleteProfile {
   isGmailVerified?: boolean;
   gmailVerificationCode?: string;
   isAdmin?: boolean;
+  /** Derived from verified Firebase identity, never from a chosen username. */
+  isPrimaryAdmin?: boolean;
 }
 
 export interface RegisteredAthleteAccount {
   athlete: AthleteProfile;
   email: string;
-  password: string;
   createdAt: string;
 }
 

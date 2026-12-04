@@ -64,7 +64,6 @@ import { ProfileView } from './components/ProfileView';
 import { AthleteDetailModal } from './components/AthleteDetailModal';
 import { RoburPortugalAcademyView } from './components/RoburPortugalAcademyView';
 import { RoburHeroOpening } from './components/RoburHeroOpening';
-import { GmailConfirmationBanner } from './components/GmailConfirmationBanner';
 import { auth, initAuth, logoutGoogle } from './services/gmailAuth';
 import {
   deleteAthletePublicFromFirestore,
@@ -72,7 +71,9 @@ import {
   deleteScheduleSessionFromFirestore,
   mergeRemoteAthletesIntoAccounts,
   subscribeToFirestoreCollections,
-  syncAthletePublicToFirestore,
+  loadAuthenticatedAthlete,
+  registerAuthenticatedAthlete,
+  deleteStoryFromFirestore,
   syncFeedPostToFirestore,
   syncScheduleSessionToFirestore,
   syncStoryToFirestore,
@@ -151,13 +152,11 @@ export default function App() {
   const [isActivityOpen, setIsActivityOpen] = useState<boolean>(false);
 
   // Real Registered User Accounts & Active Session (Starts 100% empty — zero fake accounts or random photos)
-  const [registeredAccounts, setRegisteredAccounts] = useState<
-    RegisteredAthleteAccount[]
-  >(() => loadFromStorage(STORAGE_KEYS.REGISTERED_ACCOUNTS, []));
-
-  const [currentAthlete, setCurrentAthlete] = useState<AthleteProfile | null>(() =>
-    loadFromStorage<AthleteProfile | null>(STORAGE_KEYS.ACTIVE_USER, null)
-  );
+  const [registeredAccounts, setRegisteredAccounts] = useState<RegisteredAthleteAccount[]>([]);
+  const [currentAthlete, setCurrentAthlete] = useState<AthleteProfile | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [authRetry, setAuthRetry] = useState(0);
 
   const [followedAthleteIds, setFollowedAthleteIds] = useState<string[]>(() =>
     loadFromStorage(STORAGE_KEYS.FOLLOWED_IDS, [])
@@ -186,89 +185,68 @@ export default function App() {
     loadFromStorage(STORAGE_KEYS.NOTIFICATIONS, [])
   );
 
-  // Initialize Firebase Google Auth listener & Firestore connection test + real-time listeners
+  // Remove obsolete credential/profile caches, including old versioned keys.
+  useEffect(() => {
+    try {
+      const keys = Object.keys(window.localStorage);
+      for (const key of keys) {
+        if (/^robur_.*(?:registered_accounts|active_user|password|credential)/i.test(key)) {
+          window.localStorage.removeItem(key);
+        }
+      }
+    } catch { /* storage may be disabled */ }
+  }, []);
+
+  // Firebase is the only authority for the session and the athlete's identity.
   useEffect(() => {
     let unsubFirestore: (() => void) | null = null;
-
+    let generation = 0;
     const unsubscribeAuth = initAuth(
-      () => {
-        testConnection().catch(() => {});
-        if (unsubFirestore) unsubFirestore();
-        unsubFirestore = subscribeToFirestoreCollections({
-          onPostsUpdate: (remotePosts) => {
-            setPosts((prev) => {
-              const byId = new Map<string, FeedPost>();
-              for (const p of prev) byId.set(p.id, p);
-              for (const rp of remotePosts) byId.set(rp.id, rp);
-              return Array.from(byId.values());
-            });
-          },
-          onStoriesUpdate: (remoteStories) => {
-            setStories((prev) => {
-              const byId = new Map<string, StoryItem>();
-              for (const s of prev) byId.set(s.id, s);
-              for (const rs of remoteStories) byId.set(rs.id, rs);
-              return Array.from(byId.values());
-            });
-          },
-          onAthletesUpdate: (remoteAthletes) => {
-            setRegisteredAccounts((prev) =>
-              mergeRemoteAthletesIntoAccounts(prev, remoteAthletes)
-            );
-          },
-          onScheduleUpdate: (remoteSessions) => {
-            setScheduleSessions((prev) => {
-              const byId = new Map<string, TrainingClassSession>();
-              for (const s of prev) byId.set(s.id, s);
+      (user) => {
+        const attempt = ++generation;
+        unsubFirestore?.();
+        unsubFirestore = null;
+        setAuthReady(false);
+        setAuthError('');
+        setCurrentAthlete(null);
+        setRegisteredAccounts([]);
+        loadAuthenticatedAthlete(user).then(profile => {
+          if (attempt !== generation || auth.currentUser?.uid !== user.uid) return;
+          setCurrentAthlete(profile);
+          if (profile) setRegisteredAccounts([{ athlete: profile, email: user.email || '', createdAt: new Date().toISOString() }]);
+          setAuthReady(true);
+          testConnection().catch(() => {});
+          unsubFirestore = subscribeToFirestoreCollections({
+            onPostsUpdate: (remotePosts) => setPosts(remotePosts),
+            onStoriesUpdate: (remoteStories) => setStories(remoteStories),
+            onAthletesUpdate: (remoteAthletes) => setRegisteredAccounts(prev => mergeRemoteAthletesIntoAccounts(prev, remoteAthletes)),
+            onScheduleUpdate: (remoteSessions) => setScheduleSessions(prev => {
+              const byId = new Map(prev.map(s => [s.id, s]));
               for (const rs of remoteSessions) {
                 const existing = byId.get(rs.id);
                 byId.set(rs.id, existing ? { ...existing, confirmedAttendees: rs.confirmedAttendees } : rs);
               }
               return Array.from(byId.values());
-            });
-          },
+            }),
+          });
+        }).catch(() => {
+          if (attempt !== generation) return;
+          setAuthError('Não foi possível verificar o seu perfil no Firebase. Tente novamente.');
+          setAuthReady(true);
         });
       },
       () => {
-        if (unsubFirestore) {
-          unsubFirestore();
-          unsubFirestore = null;
-        }
+        generation++;
+        unsubFirestore?.();
+        unsubFirestore = null;
+        setCurrentAthlete(null);
+        setRegisteredAccounts([]);
+        setAuthError('');
+        setAuthReady(true);
       }
     );
-
-    return () => {
-      unsubscribeAuth();
-      if (unsubFirestore) unsubFirestore();
-    };
-  }, []);
-
-  // Sync changes to localStorage
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.REGISTERED_ACCOUNTS,
-        JSON.stringify(registeredAccounts)
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [registeredAccounts]);
-
-  useEffect(() => {
-    try {
-      if (currentAthlete) {
-        window.localStorage.setItem(
-          STORAGE_KEYS.ACTIVE_USER,
-          JSON.stringify(currentAthlete)
-        );
-      } else {
-        window.localStorage.removeItem(STORAGE_KEYS.ACTIVE_USER);
-      }
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [currentAthlete]);
+    return () => { generation++; unsubscribeAuth(); unsubFirestore?.(); };
+  }, [authRetry]);
 
   useEffect(() => {
     try {
@@ -404,68 +382,31 @@ export default function App() {
     setNotifications((prev) => [newItem, ...prev.slice(0, 19)]);
   };
 
-  const handleResetAllAccounts = () => {
-    logoutGoogle().catch(() => {
-      // Ignore sign-out errors
-    });
-    setRegisteredAccounts([]);
-    setCurrentAthlete(null);
-    setFollowedAthleteIds([]);
-    setStories([]);
-    setPosts([]);
-    setConversations([]);
-    setScheduleSessions(INITIAL_TRAINING_SCHEDULE);
-    setNotifications([]);
-    try {
-      Object.values(STORAGE_KEYS).forEach((k) => {
-        if (k !== STORAGE_KEYS.LEGACY_PURGED_FLAG) {
-          window.localStorage.removeItem(k);
-        }
-      });
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
-  // If no real user account is logged in, show the real Account Creation / Login screen
-  if (!currentAthlete) {
-    return (
-      <AuthScreen
-        registeredAccounts={registeredAccounts}
-        onRegisterAccount={(newAccount) => {
-          setRegisteredAccounts((prev) => [newAccount, ...prev]);
-          setCurrentAthlete(newAccount.athlete);
-          if (auth.currentUser) {
-            syncAthletePublicToFirestore(
-              newAccount.athlete,
-              newAccount.email,
-              newAccount.athlete.isGmailVerified
-            ).catch(() => {});
-          }
-          pushActivity(
-            newAccount.athlete,
-            `cadastrou-se na rede social oficial (${newAccount.athlete.unit} · Faixa ${newAccount.athlete.belt}).`
-          );
-          setActiveTab('feed');
-        }}
-        onAuthenticate={(athlete) => {
-          setCurrentAthlete(athlete);
-          if (auth.currentUser) {
-            syncAthletePublicToFirestore(
-              athlete,
-              athlete.email,
-              athlete.isGmailVerified
-            ).catch(() => {});
-          }
-          setActiveTab('feed');
-        }}
-        onResetAllAccounts={handleResetAllAccounts}
-      />
-    );
+  if (!authReady) {
+    return <div role="status" className="min-h-screen grid place-items-center bg-[#0B0B0B] text-white">A verificar a sua conta Robur…</div>;
+  }
+  if (authError) {
+    return <div className="min-h-screen grid place-items-center bg-[#0B0B0B] text-white p-5"><div className="space-y-4 max-w-sm text-center"><p role="alert">{authError}</p><button className="bg-[#238852] px-5 py-3 rounded" onClick={() => setAuthRetry(n => n+1)}>Tentar novamente</button><button className="block mx-auto underline" onClick={() => logoutGoogle().catch(() => {})}>Sair da conta Google</button></div></div>;
+  }
+  if (!currentAthlete || !auth.currentUser) {
+    return <AuthScreen registeredAccounts={registeredAccounts}
+      onRegisterAccount={async account => {
+        const user = auth.currentUser;
+        if (!user) throw new Error('Autenticação necessária.');
+        const profile = await registerAuthenticatedAthlete(user, account.athlete);
+        if (auth.currentUser?.uid !== user.uid) return;
+        setRegisteredAccounts(prev => [{ ...account, athlete: profile }, ...prev.filter(a => a.athlete.id !== profile.id)]);
+        setCurrentAthlete(profile);
+        setActiveTab('feed');
+      }}
+      onAuthenticate={() => { /* Only Firebase auth can restore a session. */ }}
+    />;
   }
 
   // Handlers for authenticated user
   const handleUpdateCurrentAthlete = (updated: AthleteProfile) => {
+    if (updated.id !== currentAthlete.id) return;
+    updated = { ...updated, email: currentAthlete.email, isAdmin: currentAthlete.isAdmin, isPrimaryAdmin: currentAthlete.isPrimaryAdmin, isGmailVerified: true };
     setCurrentAthlete(updated);
     setRegisteredAccounts((prev) =>
       prev.map((acc) =>
@@ -549,11 +490,11 @@ export default function App() {
     }
   };
 
-  const handleDeletePost = (postId: string) => {
-    setPosts((prev) => prev.filter((p) => p.id !== postId));
-    if (auth.currentUser) {
-      deleteFeedPostFromFirestore(postId).catch(() => {});
-    }
+  const handleDeletePost = async (postId: string) => {
+    const post = posts.find(p => p.id === postId);
+    if (!post || !auth.currentUser || (post.athleteId !== currentAthlete.id && !isAthleteAdmin(currentAthlete))) return;
+    try { await deleteFeedPostFromFirestore(postId); setPosts(prev => prev.filter(p => p.id !== postId)); }
+    catch { window.alert('Não foi possível excluir a publicação. Verifique as suas permissões.'); }
   };
 
   const handleToggleSave = (postId: string) => {
@@ -659,8 +600,11 @@ export default function App() {
     }
   };
 
-  const handleDeleteStory = (storyId: string) => {
-    setStories((prev) => prev.filter((s) => s.id !== storyId));
+  const handleDeleteStory = async (storyId: string) => {
+    const story = stories.find(s => s.id === storyId);
+    if (!story || !auth.currentUser || (story.athleteId !== currentAthlete.id && !isAthleteAdmin(currentAthlete))) return;
+    try { await deleteStoryFromFirestore(storyId); setStories(prev => prev.filter(s => s.id !== storyId)); }
+    catch { window.alert('Não foi possível excluir o story. Verifique as suas permissões.'); }
   };
 
   const handleCreatePost = (input: {
@@ -1017,10 +961,13 @@ export default function App() {
   };
 
   const handleLogout = () => {
-    logoutGoogle().catch(() => {
-      // Ignore sign-out errors
-    });
-    setCurrentAthlete(null);
+    logoutGoogle().then(() => {
+      setCurrentAthlete(null);
+      setRegisteredAccounts([]);
+      setConversations([]);
+      setFollowedAthleteIds([]);
+      setNotifications([]);
+    }).catch(() => window.alert('Não foi possível sair. Tente novamente.'));
   };
 
   const otherRegisteredAthletes = allCommunityAthletes.filter(
@@ -1197,12 +1144,6 @@ export default function App() {
           )}
         </div>
       </header>
-
-      {/* POST-LOGIN REAL GMAIL IDENTITY CONFIRMATION BANNER */}
-      <GmailConfirmationBanner
-        currentAthlete={currentAthlete}
-        onUpdateAthlete={handleUpdateCurrentAthlete}
-      />
 
       {/* SOCIAL NETWORK OPENING & OFFICIAL UNITS SHOWCASE */}
       <RoburHeroOpening
