@@ -12,40 +12,39 @@ import {
   Users,
 } from 'lucide-react';
 
-export const OFFICIAL_ROBUR_OPENING_VIDEO_URL =
-  '/assets/aistudio/gemini_generated_video_f1605aec_56152318.mp4';
-
+/** One responsive opening shared by guests and authenticated athletes. */
 export const RoburOpeningSplashOverlay: React.FC<{
-  onComplete: () => void;
-}> = ({ onComplete }) => {
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      onComplete();
-    }, 9500);
-    return () => window.clearTimeout(timer);
-  }, [onComplete]);
-
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-label="Vídeo Oficial de Abertura Robur Jiu Jitsu"
-      onClick={onComplete}
-      className="fixed inset-0 z-50 bg-black flex items-center justify-center overflow-hidden select-none cursor-pointer"
-    >
-      <video
-        src={OFFICIAL_ROBUR_OPENING_VIDEO_URL}
-        autoPlay
-        muted
-        playsInline
-        onEnded={onComplete}
-        onError={onComplete}
-        className="w-full h-full object-contain sm:object-cover"
-      />
-      <button type="button" onClick={onComplete} className="robur-skip-intro" aria-label="Pular abertura">Pular abertura <span aria-hidden="true">→</span></button>
+  ready?: boolean;
+  onComplete?: () => void;
+}> = ({ ready = false, onComplete }) => (
+  <div className="robur-launch" aria-label="Abertura Robur Jiu Jitsu">
+    <div className="robur-launch-grain" aria-hidden="true"/>
+    <svg className="robur-launch-waves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="launch-wave" x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#071a11" stopOpacity="0"/>
+          <stop offset=".52" stopColor="#16874a" stopOpacity=".52"/>
+          <stop offset="1" stopColor="#64d794" stopOpacity=".14"/>
+        </linearGradient>
+      </defs>
+      <path d="M0 752 C320 780 490 935 885 849 S1380 683 1600 730 V900 H0Z" fill="url(#launch-wave)"/>
+      <path d="M0 752 C320 780 490 935 885 849 S1380 683 1600 730" stroke="#51c483" strokeOpacity=".5" strokeWidth="2" fill="none"/>
+      <path d="M1130 335 C1300 208 1430 120 1600 76 L1600 250 C1410 221 1270 275 1130 335Z" fill="url(#launch-wave)"/>
+    </svg>
+    <div className="robur-launch-content">
+      <div className="robur-launch-logo">
+        <RoburLogo size="hero" animated={false}/>
+      </div>
+      <div className="robur-launch-loading" role="status" aria-live="polite">
+        <span className="robur-launch-label">{ready ? 'PRONTO' : 'CARREGANDO...'}</span>
+        <div className={'robur-launch-track' + (ready ? ' is-ready' : '')} aria-hidden="true"><span/></div>
+        <div className="robur-launch-dots" aria-hidden="true"><i/><i/><i/></div>
+        <span className="robur-launch-note">{ready ? 'Bem-vindo ao tatame.' : 'Preparando sua experiência Robur'}</span>
+      </div>
     </div>
-  );
-};
+    {ready && onComplete && <button type="button" className="robur-launch-skip" onClick={onComplete}>Continuar <span aria-hidden="true">→</span></button>}
+  </div>
+);
 
 interface RoburHeroOpeningProps {
   activeTab: string;
@@ -65,13 +64,6 @@ export const RoburHeroOpening: React.FC<RoburHeroOpeningProps> = ({
   onOpenBeltAnalyzer,
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
-  // Automatically show the video opening when the user enters the Feed
-  const [showSplashModal, setShowSplashModal] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try { if (window.location.search.includes('autostart=1') || window.sessionStorage.getItem('robur_feed_intro_seen')) return false; window.sessionStorage.setItem('robur_feed_intro_seen','1'); } catch { /* Storage unavailable */ }
-    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
-
   useEffect(() => {
     setIsCollapsed(activeTab !== 'feed');
   }, [activeTab]);
@@ -127,12 +119,6 @@ export const RoburHeroOpening: React.FC<RoburHeroOpeningProps> = ({
       aria-label="Abertura Oficial da Rede Social Robur Jiu Jitsu"
       className="robur-hero mx-auto w-full max-w-7xl px-4 pt-5"
     >
-      {/* Automatic Official Video Opening Splash when user enters */}
-      {showSplashModal && (
-        <RoburOpeningSplashOverlay
-          onComplete={() => setShowSplashModal(false)}
-        />
-      )}
 
       {/* Outer Double-Border Shield Frame with Official Robur Shield after opening animation */}
       <div className="robur-hero-card robur-animate-opening-entrance rounded-xl bg-[#141414] border border-white/30 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,0.9),0_0_35px_rgba(35,136,82,0.28)]">
@@ -145,7 +131,6 @@ export const RoburHeroOpening: React.FC<RoburHeroOpeningProps> = ({
             <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
               <div className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-6 max-w-4xl">
                 {/* Official Robur Shield displayed after the opening animation (no looping video) */}
-                {!showSplashModal && (
                   <div className="relative shrink-0 group">
                     <RoburLogo
                       size="xl"
@@ -154,7 +139,6 @@ export const RoburHeroOpening: React.FC<RoburHeroOpeningProps> = ({
                       animated={true}
                     />
                   </div>
-                )}
 
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">

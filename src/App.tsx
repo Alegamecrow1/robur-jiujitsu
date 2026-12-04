@@ -66,7 +66,7 @@ import { DirectChatView } from './components/DirectChatView';
 import { ProfileView } from './components/ProfileView';
 import { AthleteDetailModal } from './components/AthleteDetailModal';
 import { RoburPortugalAcademyView } from './components/RoburPortugalAcademyView';
-import { RoburHeroOpening } from './components/RoburHeroOpening';
+import { RoburHeroOpening, RoburOpeningSplashOverlay } from './components/RoburHeroOpening';
 import { auth, initAuth, logoutGoogle } from './services/gmailAuth';
 import {
   deleteAthletePublicFromFirestore,
@@ -162,6 +162,12 @@ export default function App() {
   const [registeredAccounts, setRegisteredAccounts] = useState<RegisteredAthleteAccount[]>([]);
   const [currentAthlete, setCurrentAthlete] = useState<AthleteProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [introReady, setIntroReady] = useState(() => typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('autostart') === '1' || window.matchMedia('(prefers-reduced-motion: reduce)').matches));
+  useEffect(() => {
+    if (introReady) return;
+    const timer = window.setTimeout(() => setIntroReady(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, [introReady]);
   const [authError, setAuthError] = useState('');
   const [authRetry, setAuthRetry] = useState(0);
 
@@ -426,8 +432,8 @@ export default function App() {
     setNotifications((prev) => [newItem, ...prev.slice(0, 19)]);
   };
 
-  if (!authReady) {
-    return <div role="status" className="min-h-screen grid place-items-center bg-[#0B0B0B] text-white">A verificar a sua conta Robur…</div>;
+  if (!authReady || (!introReady && !authError)) {
+    return <RoburOpeningSplashOverlay ready={authReady} onComplete={() => setIntroReady(true)} />;
   }
   if (authError) {
     return <div className="min-h-screen grid place-items-center bg-[#0B0B0B] text-white p-5"><div className="space-y-4 max-w-sm text-center"><p role="alert">{authError}</p><button className="bg-[#238852] px-5 py-3 rounded" onClick={() => setAuthRetry(n => n+1)}>Tentar novamente</button><button className="block mx-auto underline" onClick={() => logoutGoogle().catch(() => {})}>Sair da conta Google</button></div></div>;

@@ -19,7 +19,6 @@ import {
 } from '../utils/socialLogic';
 import { auth, googleSignIn, logoutGoogle } from '../services/gmailAuth';
 import { RoburLogo } from './RoburLogo';
-import { RoburOpeningSplashOverlay } from './RoburHeroOpening';
 import { BjjBeltVisual } from './BjjBeltVisual';
 import { AthleteAvatar } from './AthleteAvatar';
 import {
@@ -61,16 +60,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   onCancelSwitch,
 }) => {
   const [mode, setMode] = useState<'register' | 'login'>(auth.currentUser ? 'register' : 'login');
-  const [showOpeningSplash, setShowOpeningSplash] = useState<boolean>(() => {
-    if (
-      typeof window !== 'undefined' &&
-      window.location.search.includes('autostart=1')
-    ) {
-      return false;
-    }
-    return true;
-  });
-
   // Real Account Creation state — avatar starts empty ('') until user uploads their own real photo
   const [regName, setRegName] = useState(existingAthlete?.name || '');
   const [regHandle, setRegHandle] = useState(existingAthlete?.handle || '');
@@ -186,15 +175,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   return (
     <div className="robur-auth min-h-screen w-full bg-[#0B0B0B] text-[#F5F5F5] flex flex-col justify-between px-4 py-8 md:py-10">
-      {showOpeningSplash && (
-        <RoburOpeningSplashOverlay
-          onComplete={() => setShowOpeningSplash(false)}
-        />
-      )}
       <div className="mx-auto w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center my-auto">
         {/* Left Brand Column — Official Robur Shield shown after the opening animation (no looping video) */}
         <div className="lg:col-span-5 flex flex-col items-center lg:items-start text-center lg:text-left space-y-6 robur-animate-opening-entrance">
-          {!showOpeningSplash && (
             <div className="relative flex flex-col items-center lg:items-start">
               <RoburLogo
                 size="hero"
@@ -203,7 +186,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 animated={true}
               />
             </div>
-          )}
 
           <div className="space-y-3 max-w-md">
             <h1 className="robur-auth-title text-2xl sm:text-3xl font-extrabold tracking-tight text-white">

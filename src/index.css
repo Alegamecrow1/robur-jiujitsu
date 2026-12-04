@@ -246,3 +246,30 @@ body{background:var(--robur-bg);color:var(--robur-text);font-family:'Plus Jakart
 .robur-feed-post input:focus{outline:none!important}
 @media(max-width:480px){.robur-feed-stream .robur-feed-post{border-radius:0!important;border-inline:0!important;border-top:0!important;background:transparent!important}.robur-feed-stream{max-width:100%!important}.robur-feed-stream .robur-stories{padding-inline:14px}}
 @media(prefers-reduced-motion:reduce){.robur-feed-post .robur-feed-heart{animation:none}.robur-feed-post .robur-feed-media,.robur-feed-post button{transition:none}}
+
+/* Official Robur startup: genuine auth readiness, no fabricated loading percentages. */
+.robur-launch{position:fixed;inset:0;z-index:100;overflow:hidden;isolation:isolate;display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at 50% 41%,#238852 0%,#145c37 25%,#103b29 47%,#081b14 78%,#050e0a 100%);color:#f5faf7;padding:24px}
+.robur-launch-grain{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 43%,transparent 25%,#020a06a6 100%),repeating-linear-gradient(125deg,#fff0 0px,#fff0 5px,#a4ebbb08 6px,#fff0 8px);opacity:.9}
+.robur-launch-waves{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.robur-launch-content{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,3.5vh,36px);width:min(100%,620px);text-align:center;animation:robur-launch-enter .6s ease both}
+.robur-launch-logo{width:min(58vw,42vh,360px);max-width:100%;position:relative;display:grid;place-items:center;filter:drop-shadow(0 0 20px #21bf6b45);animation:robur-launch-breathe 2.8s ease-in-out infinite}
+.robur-launch-logo>div,.robur-launch-logo>div>div,.robur-launch-logo>div>div>div{width:100%!important;max-width:100%!important}
+.robur-launch-logo img{transform:none!important;filter:drop-shadow(0 12px 20px #00190db0);max-height:50vh}
+.robur-launch-loading{display:flex;flex-direction:column;align-items:center;gap:13px;width:min(70vw,380px)}
+.robur-launch-label{font-size:12px;letter-spacing:.32em;font-weight:700;text-shadow:0 2px 10px #0009}
+.robur-launch-track{width:100%;height:5px;background:#c7f8d51c;border:1px solid #99e2b432;position:relative;overflow:hidden;border-radius:100px}
+.robur-launch-track>span{display:block;width:36%;height:100%;background:linear-gradient(90deg,#238852,#9bf5bc);border-radius:100px;box-shadow:0 0 12px #79ffae;animation:robur-launch-sweep 1.45s ease-in-out infinite}
+.robur-launch-track.is-ready>span{width:100%;animation:none}
+.robur-launch-dots{display:none;gap:10px}
+.robur-launch-dots i{height:7px;width:7px;border-radius:50%;background:#9bf5bc;animation:robur-launch-dot 1.35s ease-in-out infinite}
+.robur-launch-dots i:nth-child(2){animation-delay:.16s}
+.robur-launch-dots i:nth-child(3){animation-delay:.32s}
+.robur-launch-note{font-size:11px;letter-spacing:.04em;color:#b7d6c1}
+.robur-launch-skip{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));right:24px;padding:10px 14px;color:#c1e7ce;font-size:12px;background:transparent;border:1px solid #9fdfb444;border-radius:999px}
+@keyframes robur-launch-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes robur-launch-breathe{0%,100%{filter:drop-shadow(0 0 16px #36cf7950)}50%{filter:drop-shadow(0 0 32px #36cf7980)}}
+@keyframes robur-launch-sweep{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
+@keyframes robur-launch-dot{0%,80%,100%{opacity:.35;transform:scale(.8)}40%{opacity:1;transform:scale(1.18)}}
+@media(min-width:768px) and (orientation:landscape){.robur-launch{background:radial-gradient(ellipse at 50% 36%,#0e773a 0%,#073b22 30%,#041b10 65%,#020b07 100%)}.robur-launch-logo{width:min(35vw,43vh,380px)}.robur-launch-label{font-size:14px}.robur-launch-track{height:8px}}
+@media(max-width:767px){.robur-launch-waves{display:none}.robur-launch-logo{width:min(68vw,43vh,300px)}.robur-launch-track{display:none}.robur-launch-dots{display:flex}.robur-launch-content{gap:30px}.robur-launch-loading{flex-direction:column-reverse;gap:14px}.robur-launch-note{display:none}}
+@media(prefers-reduced-motion:reduce){.robur-launch-content,.robur-launch-logo,.robur-launch-track>span,.robur-launch-dots i{animation:none!important}.robur-launch-track>span{width:100%;opacity:.7}}
