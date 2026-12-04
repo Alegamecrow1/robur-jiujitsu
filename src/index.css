@@ -289,7 +289,7 @@ body{background:var(--robur-bg);color:var(--robur-text);font-family:'Plus Jakart
 .robur-launch-artwork-dot-3{--dot-x:54.73%;animation-delay:.36s}
 @keyframes robur-artwork-dot-cycle{0%,65%,100%{filter:brightness(.38)}25%,40%{filter:brightness(1.65) saturate(1.2)}}
 .robur-launch-fallback{position:relative;width:min(100vw,56.31068dvh);aspect-ratio:928/1648;display:block}
-.robur-launch-fallback-logo{position:absolute;left:50%;top:42.7%;transform:translate(-50%,-50%);width:66%;height:46%;display:grid;place-items:center;filter:drop-shadow(0 0 17px #23ff8066) drop-shadow(0 0 30px #10ba6270)}
+.robur-launch-fallback-logo{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);width:88%;height:61%;display:grid;place-items:center;filter:drop-shadow(0 0 17px #23ff8066) drop-shadow(0 0 30px #10ba6270)}
 .robur-launch-fallback-logo>div,.robur-launch-fallback-logo>div>div,.robur-launch-fallback-logo>div>div>div{width:100%!important;height:100%!important;max-width:100%!important}
 .robur-launch-fallback-logo img{transform:none!important;object-fit:contain!important}
 .robur-launch-fallback-loader{position:absolute;top:76.25%;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:clamp(14px,2.4dvh,34px)}
@@ -300,3 +300,9 @@ body{background:var(--robur-bg);color:var(--robur-text);font-family:'Plus Jakart
 .robur-launch-fallback-label{font-size:clamp(13px,1.95dvh,32px);font-weight:400;letter-spacing:.065em;color:#f1f5ef}
 @keyframes robur-reference-dot{0%,65%,100%{opacity:.55;transform:scale(.9);box-shadow:0 0 7px #31ee8266;background:#7be3a4}25%,40%{opacity:1;transform:scale(1.18);box-shadow:0 0 15px #32ff9f,0 0 27px #32ff9f88;background:#f0fff3}}
 @media(prefers-reduced-motion:reduce){.robur-launch-artwork-dot,.robur-launch-three-dots i{animation:none!important}}
+
+/* Larger splash emblem, while keeping the animated loading lights separate. */
+.robur-launch-artwork-frame .robur-launch-reference-image{clip-path:inset(0 0 34.7% 0);transform-origin:50% 52%;transform:scale(1.16)}
+.robur-launch-artwork-frame::before{content:"";position:absolute;inset:0;background:url('/assets/robur-opening.png') center/100% 100% no-repeat;clip-path:inset(67.3% 0 0 0)}
+.robur-launch-artwork-frame .robur-launch-reference-image{z-index:1}
+.robur-launch-artwork-dot{z-index:2}
