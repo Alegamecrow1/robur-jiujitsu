@@ -1131,3 +1131,18 @@ test('training history counts only the athlete own unique dated check-ins, exclu
   assert.equal(result.streak,2);
   assert.equal(result.chart[5].count,2);
 });
+
+
+test('IBJJF birthday eligibility includes all youth variants without automatic promotion', async () => {
+  const {beltsForBirthDate,birthDateAge,getBeltVisualConfig}=await import('./socialLogic');
+  const now=new Date(2026,11,4);
+  assert.equal(birthDateAge('2013-12-30',now),13);
+  assert.equal(birthDateAge('2013-02-30',now),null);
+  assert.deepEqual(beltsForBirthDate('2021-01-01',now),['Branca','Cinza e Branca','Cinza','Cinza e Preta']);
+  assert.ok(!beltsForBirthDate('2014-01-01',now).includes('Verde'));
+  assert.ok(beltsForBirthDate('2013-01-01',now).includes('Verde e Branca'));
+  assert.ok(!beltsForBirthDate('2013-01-01',now).includes('Azul'));
+  assert.deepEqual(beltsForBirthDate('2010-01-01',now),['Branca','Azul','Roxa']);
+  assert.equal(getBeltVisualConfig('Cinza e Branca',0).centerStripeHex,'#F8FAFC');
+  assert.equal(getBeltVisualConfig('Verde e Preta',0).centerStripeHex,'#111111');
+});

@@ -18,6 +18,7 @@ import {
 export interface BeltVisualConfig {
   beltName: BeltColor;
   mainBgHex: string;
+  centerStripeHex?: string;
   secondaryBgHex: string;
   borderHex: string;
   textColorHex: string;
@@ -28,12 +29,36 @@ export interface BeltVisualConfig {
   label: string;
 }
 
-export const JUVENILE_BELTS: BeltColor[] = ['Cinza', 'Amarela', 'Laranja', 'Verde'];
+export const JUVENILE_BELTS: BeltColor[] = [
+  'Cinza e Branca','Cinza','Cinza e Preta',
+  'Amarela e Branca','Amarela','Amarela e Preta',
+  'Laranja e Branca','Laranja','Laranja e Preta',
+  'Verde e Branca','Verde','Verde e Preta',
+];
 export const ADULT_BELTS: BeltColor[] = ['Branca', 'Azul', 'Roxa', 'Marrom', 'Preta'];
 export const ALL_BELT_COLORS: BeltColor[] = [...JUVENILE_BELTS, ...ADULT_BELTS];
 
 export function isJuvenileBeltColor(belt: BeltColor): boolean {
   return JUVENILE_BELTS.includes(belt);
+}
+
+/** IBJJF uses calendar-year age, not the birthday already completed. */
+export function birthDateAge(birthDate: string, today = new Date()): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return null;
+  const d = new Date(birthDate+'T00:00:00Z');
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0,10)!==birthDate || birthDate>formatLocalDateIso(today)) return null;
+  const age=today.getFullYear()-d.getUTCFullYear();
+  return age>=4 && age<=120 ? age : null;
+}
+export function ageCategoryFromBirthDate(birthDate: string, today = new Date()): AthleteProfile['ageCategory'] {
+  const age=birthDateAge(birthDate,today);
+  return age===null?undefined:age<=15?'Infantil/Juvenil (4 a 15 anos)':age<=17?'Juvenil (16 a 17 anos)':'Adulto / Master (18+ anos)';
+}
+export function beltsForBirthDate(birthDate: string, today = new Date()): BeltColor[] {
+  const age=birthDateAge(birthDate,today);
+  if(age===null)return [];
+  if(age<=15) return ['Branca',...JUVENILE_BELTS.filter(b=>age >= (b.startsWith('Cinza')?4:b.startsWith('Amarela')?7:b.startsWith('Laranja')?10:13))];
+  return ADULT_BELTS.filter(b=>b==='Marrom'?age>=18:b==='Preta'?age>=19:true);
 }
 
 export function clampStripes(stripes: number): BeltStripes {
@@ -184,6 +209,7 @@ export function createRegisteredAthleteAccount(
     trainingClass?: AthleteProfile['trainingClass'];
     preferredSessionId?: string;
     ageCategory?: AthleteProfile['ageCategory'];
+    birthDate?: string;
     avatar?: string;
     roleOverride?: AthleteProfile['role'];
     isGmailVerified?: boolean;
@@ -218,6 +244,7 @@ export function createRegisteredAthleteAccount(
     handle: cleanHandle,
     email: cleanEmail,
     role: input.roleOverride || defaultRole,
+    birthDate: input.birthDate,
     ageCategory: input.ageCategory ?? (
       isJuvenileBeltColor(input.belt) ? 'Infantil/Juvenil (4 a 15 anos)' : undefined
     ),
@@ -263,6 +290,10 @@ export function toggleFollowAthlete(
 export function getBeltVisualConfig(belt: BeltColor, stripes: number): BeltVisualConfig {
   const validStripes = clampStripes(stripes);
   const degreeSuffix = validStripes === 0 ? 'Lisa' : `${validStripes}º Grau`;
+  if(belt.includes(' e ')){
+    const base=belt.split(' e ')[0] as BeltColor;
+    return {...getBeltVisualConfig(base,validStripes),beltName:belt,centerStripeHex:belt.endsWith('Branca')?'#F8FAFC':'#111111',label:`Faixa ${belt} (Infantil/Juvenil) · ${degreeSuffix}`};
+  }
 
   switch (belt) {
     case 'Cinza':
@@ -1815,6 +1846,11 @@ export function getOfficialIbjjfGraduationFacts(
   const validStripes = clampStripes(stripes);
   const currentConfig = getBeltVisualConfig(belt, validStripes);
   const stripeStepPercent = Math.round(((validStripes + 1) / 5) * 100);
+  if(isJuvenileBeltColor(belt)){
+    const min=belt.startsWith('Cinza')?4:belt.startsWith('Amarela')?7:belt.startsWith('Laranja')?10:13;
+    const next=JUVENILE_BELTS[JUVENILE_BELTS.indexOf(belt)+1];
+    return {currentRankLabel:currentConfig.label,nextMilestoneLabel:next?'Faixa '+next+' (a critério do professor)':'Transição para graduação juvenil aos 16 anos',systemCategory:'Sistema Infantil/Juvenil IBJJF',minimumAgeFact:min+' a 15 anos (ano civil)',minimumTimeFact:'Sem tempo mínimo obrigatório entre faixas infantis; graduação a critério do professor.',degreesStructureFact:validStripes+' graus registrados na ponteira',ibjjfRuleDetail:'A idade estabelece elegibilidade, não graduação automática. As faixas infantis têm variações com listra longitudinal branca, lisa e com listra longitudinal preta.',stripeStepPercent};
+  }
 
   switch (belt) {
     case 'Cinza':

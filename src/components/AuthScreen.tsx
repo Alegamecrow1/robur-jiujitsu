@@ -5,14 +5,16 @@ import {
   BeltColor,
   BeltStripes,
   RegisteredAthleteAccount,
-  AgeCategory,
 } from '../types/robur';
 import {
-  ADULT_BELTS,
+  ageCategoryFromBirthDate,
+  birthDateAge,
+  beltsForBirthDate,
+  formatLocalDateIso,
+  getAcademyClock,
   createRegisteredAthleteAccount,
   getOfficialIbjjfGraduationFacts,
   isValidRealGmailAddress,
-  JUVENILE_BELTS,
   sanitizeHandle,
 } from '../utils/socialLogic';
 import { auth, googleSignIn, logoutGoogle } from '../services/gmailAuth';
@@ -77,7 +79,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [customAvatarName, setCustomAvatarName] = useState<string | null>(null);
   const [regUnit, setRegUnit] = useState<AcademyUnit>(existingAthlete?.unit || 'Robur Portugal');
   const [regTrainingClass, setRegTrainingClass] = useState<'Adulta' | 'Juvenil' | ''>(existingAthlete?.trainingClass === 'Adulta' ? 'Adulta' : existingAthlete?.trainingClass === 'Juvenil' ? 'Juvenil' : '');
-  const [regAgeCategory, setRegAgeCategory] = useState<AgeCategory | ''>(existingAthlete?.ageCategory || '');
+  const [regBirthDate, setRegBirthDate] = useState(existingAthlete?.birthDate || '');
   const [regBelt, setRegBelt] = useState<BeltColor>(existingAthlete?.belt || 'Branca');
   const [regStripes, setRegStripes] = useState<BeltStripes>(existingAthlete?.stripes || 0);
   const [regBio, setRegBio] = useState(existingAthlete?.bio || '');
@@ -92,6 +94,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   }), []);
   const [isGoogleLoading, setIsGoogleLoading] = useState<boolean>(false);
 
+  const ageClock = getAcademyClock(regUnit);
+  const regAgeCategory = ageCategoryFromBirthDate(regBirthDate, ageClock);
+  const regAge = birthDateAge(regBirthDate, ageClock);
+  const availableBelts = beltsForBirthDate(regBirthDate, ageClock);
   const regBeltFacts = getOfficialIbjjfGraduationFacts(regBelt, regStripes);
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -141,7 +147,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
     const cleanName = regName.trim();
     if (!cleanName || cleanName.length > 120) { setErrorMessage('Informe um nome completo de até 120 caracteres.'); return; }
-    if (!regTrainingClass || !regAgeCategory) { setErrorMessage('Escolha a sua faixa etária e a turma em que realmente treina.'); return; }
+    if (!regTrainingClass || !regAgeCategory) { setErrorMessage('Informe uma data de nascimento válida e a turma em que realmente treina.'); return; }
+    if (!availableBelts.includes(regBelt)) { setErrorMessage('Selecione sua faixa atual entre as permitidas para sua idade.'); return; }
     const finalHandle = sanitizeHandle(regHandle, cleanName).slice(0, 64);
     if (regBio.trim().length > 600) { setErrorMessage('A biografia deve ter até 600 caracteres.'); return; }
     if (regAvatar.length > 850000 && !existingAthlete) { setErrorMessage('A foto está muito grande. Troque a imagem ou remova a foto para concluir.'); return; }
@@ -154,7 +161,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     try {
       const account = createRegisteredAthleteAccount({
         name: cleanName, handle: finalHandle, email: user.email, unit: regUnit,
-        trainingClass: regTrainingClass, ageCategory: regAgeCategory,
+        trainingClass: regTrainingClass, ageCategory: regAgeCategory, birthDate: regBirthDate,
         turmaCategory: regTrainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil',
         belt: regBelt, stripes: regStripes, bio: regBio.trim(), avatar: regAvatar,
         isGmailVerified: true,
@@ -551,13 +558,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       ))}
                     </div>
                     <p className="text-xs text-neutral-400">Os horários de treino estarão disponíveis na agenda da sua sede e turma.</p>
-                    <div><label htmlFor="reg-age-category" className="block text-xs font-semibold text-neutral-200 mb-2">Qual é a sua faixa etária? *</label>
-                      <select id="reg-age-category" required value={regAgeCategory} onChange={e => setRegAgeCategory(e.target.value as AgeCategory)} className="w-full rounded-md bg-[#141414] border border-white/15 px-3 py-3 text-sm text-white">
-                        <option value="">Selecione sua faixa etária</option>
-                        <option value="Infantil/Juvenil (4 a 15 anos)">4 a 15 anos</option>
-                        <option value="Juvenil (16 a 17 anos)">16 a 17 anos</option>
-                        <option value="Adulto / Master (18+ anos)">18 anos ou mais</option>
-                      </select><p className="mt-2 text-xs text-neutral-400">Esta informação é privada e não limita a escolha da turma de treino.</p>
+                    <div><label htmlFor="reg-birth-date" className="block text-xs font-semibold text-neutral-200 mb-2">Data de nascimento *</label>
+                      <input id="reg-birth-date" type="date" required max={formatLocalDateIso(ageClock)} value={regBirthDate} onChange={e=>{setRegBirthDate(e.target.value);setErrorMessage('');if(!beltsForBirthDate(e.target.value,ageClock).includes(regBelt)){setRegBelt('Branca');setRegStripes(0)}}} className="w-full rounded-md bg-[#141414] border border-white/15 px-3 py-3 text-sm text-white"/>
+                      {regAge!==null&&<p className="mt-2 text-sm font-bold text-emerald-300">Idade esportiva: {regAge} anos · {regAgeCategory}</p>}
+                      <p className="mt-2 text-xs text-neutral-400">Data privada. A idade esportiva IBJJF é calculada pelo ano de nascimento. Selecione a faixa que você realmente recebeu; a idade não concede graduação.</p>
                     </div>
                   </section>
 
@@ -572,13 +576,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       <select
                         id="reg-belt"
                         data-testid="select-reg-belt"
+                        disabled={!regAgeCategory}
                         value={regBelt}
                         onChange={(e) =>
                           setRegBelt(e.target.value as BeltColor)
                         }
                         className="w-full rounded-md border border-white/15 bg-[#0B0B0B] px-3 py-2 text-xs sm:text-sm text-white focus:border-[#238852] focus:outline-none"
                       >
-                        {Array.from(new Set([...JUVENILE_BELTS, ...ADULT_BELTS])).map((b) => (
+                        {availableBelts.length === 0 && <option value={regBelt}>Informe a data de nascimento</option>}
+                        {availableBelts.map((b) => (
                           <option key={b} value={b}>
                             Faixa {b}
                           </option>

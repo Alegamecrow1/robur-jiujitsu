@@ -35,6 +35,7 @@ import {
   evaluateSessionCheckInAvailability,
   filterFeedPosts,
   getAthleteTurmaCategory,
+  beltsForBirthDate,
   isAthleteAdmin,
   markStoryViewed,
   getSessionTurmaCategory,
@@ -431,7 +432,7 @@ export default function App() {
   if (authError) {
     return <div className="min-h-screen grid place-items-center bg-[#0B0B0B] text-white p-5"><div className="space-y-4 max-w-sm text-center"><p role="alert">{authError}</p><button className="bg-[#238852] px-5 py-3 rounded" onClick={() => setAuthRetry(n => n+1)}>Tentar novamente</button><button className="block mx-auto underline" onClick={() => logoutGoogle().catch(() => {})}>Sair da conta Google</button></div></div>;
   }
-  if (!currentAthlete || !auth.currentUser || (currentAthlete.trainingClass !== 'Adulta' && currentAthlete.trainingClass !== 'Juvenil') || !currentAthlete.ageCategory) {
+  if (!currentAthlete || !auth.currentUser || (currentAthlete.trainingClass !== 'Adulta' && currentAthlete.trainingClass !== 'Juvenil') || !currentAthlete.ageCategory || !currentAthlete.birthDate) {
     return <AuthScreen registeredAccounts={registeredAccounts} existingAthlete={currentAthlete}
       onRegisterAccount={async account => {
         const user = auth.currentUser;
@@ -449,7 +450,8 @@ export default function App() {
   // Handlers for authenticated user
   const handleUpdateCurrentAthlete = (updated: AthleteProfile) => {
     if (updated.id !== currentAthlete.id) return;
-    updated = { ...updated, trainingClass: currentAthlete.trainingClass, preferredSessionId: currentAthlete.preferredSessionId, turmaCategory: currentAthlete.turmaCategory, ageCategory: currentAthlete.ageCategory, email: currentAthlete.email, isAdmin: currentAthlete.isAdmin, isPrimaryAdmin: currentAthlete.isPrimaryAdmin, isGmailVerified: true };
+    if (updated.belt !== currentAthlete.belt && !beltsForBirthDate(currentAthlete.birthDate || '', getAcademyClock(currentAthlete.unit)).includes(updated.belt)) return;
+    updated = { ...updated, trainingClass: currentAthlete.trainingClass, preferredSessionId: currentAthlete.preferredSessionId, turmaCategory: currentAthlete.turmaCategory, ageCategory: currentAthlete.ageCategory, birthDate: currentAthlete.birthDate, email: currentAthlete.email, isAdmin: currentAthlete.isAdmin, isPrimaryAdmin: currentAthlete.isPrimaryAdmin, isGmailVerified: true };
     setCurrentAthlete(updated);
     setRegisteredAccounts((prev) =>
       prev.map((acc) =>

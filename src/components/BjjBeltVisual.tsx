@@ -36,7 +36,7 @@ export const BjjBeltVisual: React.FC<BjjBeltVisualProps> = ({
         <span
           className="inline-flex items-center overflow-hidden rounded-[3px] border border-white/25 shadow-xs"
           style={{
-            backgroundColor: config.mainBgHex,
+            background: config.centerStripeHex ? `linear-gradient(to bottom, ${config.mainBgHex} 0 34%, ${config.centerStripeHex} 34% 66%, ${config.mainBgHex} 66% 100%)` : config.mainBgHex,
             height: '14px',
             width: '48px',
           }}
@@ -93,7 +93,7 @@ export const BjjBeltVisual: React.FC<BjjBeltVisualProps> = ({
       <div
         className={`relative flex items-center overflow-hidden rounded-sm border border-white/25 shadow-md ${heightClasses}`}
         style={{
-          background: `linear-gradient(180deg, ${config.mainBgHex} 0%, ${config.secondaryBgHex} 100%)`,
+          background: config.centerStripeHex ? `linear-gradient(to bottom, ${config.mainBgHex} 0 34%, ${config.centerStripeHex} 34% 66%, ${config.mainBgHex} 66% 100%)` : `linear-gradient(180deg, ${config.mainBgHex} 0%, ${config.secondaryBgHex} 100%)`,
         }}
         role="img"
         aria-label={config.label}
@@ -146,7 +146,7 @@ export const BjjBeltVisual: React.FC<BjjBeltVisualProps> = ({
         <div
           className="h-full w-3"
           style={{
-            background: `linear-gradient(180deg, ${config.mainBgHex} 0%, ${config.secondaryBgHex} 100%)`,
+            background: config.centerStripeHex ? `linear-gradient(to bottom, ${config.mainBgHex} 0 34%, ${config.centerStripeHex} 34% 66%, ${config.mainBgHex} 66% 100%)` : `linear-gradient(180deg, ${config.mainBgHex} 0%, ${config.secondaryBgHex} 100%)`,
           }}
         />
       </div>

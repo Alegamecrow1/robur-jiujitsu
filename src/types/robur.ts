@@ -1,4 +1,12 @@
 export type BeltColor =
+  | 'Cinza e Branca'
+  | 'Cinza e Preta'
+  | 'Amarela e Branca'
+  | 'Amarela e Preta'
+  | 'Laranja e Branca'
+  | 'Laranja e Preta'
+  | 'Verde e Branca'
+  | 'Verde e Preta'
   | 'Cinza'
   | 'Amarela'
   | 'Laranja'
@@ -58,6 +66,8 @@ export interface AthleteProfile {
     | 'Atleta Juvenil'
     | 'Atleta';
   ageCategory?: AgeCategory;
+  /** Private date of birth, ISO YYYY-MM-DD; never copied into public athlete documents. */
+  birthDate?: string;
   turmaCategory?: TurmaGroupCategory;
   /** Actual training group, independent of age or belt. Stored in private profile. */
   trainingClass?: TrainingClassChoice;

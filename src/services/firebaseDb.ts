@@ -27,7 +27,7 @@ import {
   TrainingClassSession,
 } from '../types/robur';
 import type { User } from 'firebase/auth';
-import { getSessionTurmaCategory } from '../utils/socialLogic';
+import { getSessionTurmaCategory, ageCategoryFromBirthDate, beltsForBirthDate, getAcademyClock } from '../utils/socialLogic';
 
 let cachedDb: Firestore | null = null;
 
@@ -163,7 +163,8 @@ export async function loadAuthenticatedAthlete(user: User): Promise<AthleteProfi
     unit: d.unit, bio: d.bio || '',
     trainingClass: privateProfile.data()?.trainingClass,
     preferredSessionId: privateProfile.data()?.preferredSessionId,
-    ageCategory: privateProfile.data()?.ageCategory,
+    birthDate: typeof privateProfile.data()?.birthDate === 'string' ? privateProfile.data()?.birthDate : undefined,
+    ageCategory: ageCategoryFromBirthDate(privateProfile.data()?.birthDate || '', getAcademyClock(d.unit)) || privateProfile.data()?.ageCategory,
     turmaCategory: privateProfile.data()?.trainingClass === 'Adulta' ? 'Turma Adulta' : privateProfile.data()?.trainingClass ? 'Turma Juvenil' : undefined,
     statusNoTatame: 'Pronto para o treino · Oss!',
     stats: { followersCount: 0, followingCount: 0 }, isOnline: true,
@@ -175,11 +176,18 @@ export async function registerAuthenticatedAthlete(user: User, athlete: AthleteP
   const db = getDb();
   if (!db) throw new Error('Firebase indisponível.');
   const existing = await loadAuthenticatedAthlete(user);
-  if ((athlete.trainingClass !== 'Adulta' && athlete.trainingClass !== 'Juvenil') || !athlete.ageCategory) throw new Error('Complete os dados de treino.');
+  const birthDate = athlete.birthDate || '';
+  const ageCategory = ageCategoryFromBirthDate(birthDate, getAcademyClock(athlete.unit));
+  if ((athlete.trainingClass !== 'Adulta' && athlete.trainingClass !== 'Juvenil') || !ageCategory || !beltsForBirthDate(birthDate, getAcademyClock(athlete.unit)).includes(athlete.belt)) throw new Error('Data de nascimento ou graduação incompatível.');
   if (existing) {
-    if ((existing.trainingClass === 'Adulta' || existing.trainingClass === 'Juvenil') && existing.ageCategory) return existing;
-    const profile: AthleteProfile = { ...existing, trainingClass: athlete.trainingClass, ageCategory: athlete.ageCategory, turmaCategory: athlete.trainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil' };
-    await setDoc(doc(db, 'users_private', user.uid), { uid: user.uid, email: user.email, athleteId: existing.id, isGmailVerified: true, trainingClass: profile.trainingClass, ageCategory: profile.ageCategory, updatedAt: new Date().toISOString() }, { merge: true });
+    if ((existing.trainingClass === 'Adulta' || existing.trainingClass === 'Juvenil') && existing.birthDate && existing.ageCategory) return existing;
+    const trainingClass = existing.trainingClass === 'Adulta' || existing.trainingClass === 'Juvenil' ? existing.trainingClass : athlete.trainingClass;
+    const profile: AthleteProfile = { ...existing, trainingClass, birthDate, ageCategory, belt: athlete.belt, stripes: athlete.stripes, turmaCategory: trainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil' };
+    const updatedAt = new Date().toISOString();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'users_private', user.uid), { uid: user.uid, email: user.email, athleteId: existing.id, isGmailVerified: true, trainingClass: profile.trainingClass, birthDate, ageCategory, updatedAt }, { merge: true });
+    batch.update(doc(db, 'athletes_public', existing.id), {belt:profile.belt,stripes:profile.stripes,updatedAt});
+    await batch.commit();
     return profile;
   }
   const privileges = await verifiedPrivileges(user);
@@ -195,7 +203,7 @@ export async function registerAuthenticatedAthlete(user: User, athlete: AthleteP
   });
   batch.set(doc(db, 'users_private', user.uid), {
     uid: user.uid, email: user.email, athleteId: user.uid, isGmailVerified: true, updatedAt,
-    trainingClass: profile.trainingClass, ageCategory: profile.ageCategory,
+    trainingClass: profile.trainingClass, ageCategory, birthDate,
   });
   await batch.commit();
   return profile;

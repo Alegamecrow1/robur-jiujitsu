@@ -9,6 +9,8 @@ import {
 } from '../types/robur';
 import {
   ADULT_BELTS,
+  beltsForBirthDate,
+  getAcademyClock,
   computeVisibleAthleteRole,
   getAthleteTurmaCategory,
   getOfficialIbjjfGraduationFacts,
@@ -90,6 +92,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const savedPosts = allPosts.filter((p) => p.isSaved);
   const displayedPosts = activeSubTab === 'my-posts' ? athletePosts : savedPosts;
   const currentTurmaCategory = getAthleteTurmaCategory(athlete);
+  const eligibleBelts = beltsForBirthDate(athlete.birthDate || '', getAcademyClock(athlete.unit));
 
   const currentBeltFacts = getOfficialIbjjfGraduationFacts(
     athlete.belt,
@@ -124,6 +127,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    if (editBelt !== athlete.belt && !eligibleBelts.includes(editBelt)) return;
     const updatedRole = computeVisibleAthleteRole(
       editBelt,
       isAthleteAdmin(athlete)
@@ -148,6 +152,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   const handleApplyAnalyzedBeltToProfile = () => {
+    if (!eligibleBelts.includes(analyzedBelt)) return;
     const updatedRole = computeVisibleAthleteRole(
       analyzedBelt,
       isAthleteAdmin(athlete)
@@ -366,14 +371,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     className="w-full rounded bg-[#141414] border border-white/15 px-3 py-2 text-xs text-white focus:border-[#238852] focus:outline-none"
                   >
                     <optgroup label="Faixas Infanto-Juvenis (4 a 15 anos — IBJJF)">
-                      {JUVENILE_BELTS.map((b) => (
+                      {JUVENILE_BELTS.filter(b => eligibleBelts.includes(b) || b === athlete.belt).map((b) => (
                         <option key={b} value={b}>
                           Faixa {b} (Juvenil)
                         </option>
                       ))}
                     </optgroup>
                     <optgroup label="Faixas Juvenil (16-17) & Adulto (16+ anos — IBJJF)">
-                      {ADULT_BELTS.map((b) => (
+                      {ADULT_BELTS.filter(b => eligibleBelts.includes(b) || b === athlete.belt).map((b) => (
                         <option key={b} value={b}>
                           Faixa {b}
                         </option>
@@ -524,7 +529,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </div>
               </div>
 
-              {(analyzedBelt !== athlete.belt ||
+              {eligibleBelts.includes(analyzedBelt) && (analyzedBelt !== athlete.belt ||
                 analyzedStripes !== athlete.stripes) && (
                 <button
                   type="button"
