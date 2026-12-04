@@ -1,0 +1,297 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isSuperAdmin() {
+      return isAuthenticated() &&
+        request.auth.token.email == "alemqsantos@gmail.com" &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() ||
+        (isAuthenticated() &&
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidUnit(unit) {
+      return unit in ["Robur Portugal", "Sede Vila Laura - Salvador"];
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(["uid", "handle", "promotedByUid", "createdAt"]) &&
+        data.keys().hasOnly(["uid", "handle", "promotedByUid", "createdAt"]) &&
+        data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+        data.handle is string && data.handle.size() > 0 && data.handle.size() <= 64 &&
+        data.promotedByUid is string && data.promotedByUid.size() > 0 && data.promotedByUid.size() <= 128 &&
+        data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
+    }
+
+    function isValidAthletePublic(data) {
+      return data.keys().hasAll(["id", "uid", "name", "handle", "belt", "stripes", "unit", "role", "bio", "updatedAt"]) &&
+        data.keys().hasOnly(["id", "uid", "name", "handle", "avatar", "belt", "stripes", "unit", "role", "bio", "isAdmin", "updatedAt"]) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+        data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 120 &&
+        data.handle is string && data.handle.size() > 0 && data.handle.size() <= 64 &&
+        (!("avatar" in data) || (data.avatar is string && data.avatar.size() <= 900000)) &&
+        data.belt is string && data.belt.size() > 0 && data.belt.size() <= 40 &&
+        data.stripes is int && data.stripes >= 0 && data.stripes <= 4 &&
+        isValidUnit(data.unit) &&
+        data.role is string && data.role.size() > 0 && data.role.size() <= 120 &&
+        data.bio is string && data.bio.size() <= 600 &&
+        (!("isAdmin" in data) || data.isAdmin is bool) &&
+        data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(["uid", "email", "athleteId", "isGmailVerified", "updatedAt"]) &&
+        data.keys().hasOnly(["uid", "email", "athleteId", "isGmailVerified", "updatedAt"]) &&
+        data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() > 3 && data.email.size() <= 254 &&
+        data.athleteId is string && data.athleteId.size() > 0 && data.athleteId.size() <= 128 &&
+        data.isGmailVerified is bool &&
+        data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidFeedPost(data) {
+      return data.keys().hasAll([
+          "id",
+          "authorUid",
+          "athleteId",
+          "athleteName",
+          "athleteHandle",
+          "athleteBelt",
+          "athleteStripes",
+          "unit",
+          "caption",
+          "imageUrl",
+          "timestamp",
+          "likesCount"
+        ]) &&
+        data.keys().hasOnly([
+          "id",
+          "authorUid",
+          "athleteId",
+          "athleteName",
+          "athleteHandle",
+          "athleteAvatar",
+          "athleteBelt",
+          "athleteStripes",
+          "athleteRole",
+          "unit",
+          "locationTag",
+          "caption",
+          "imageUrl",
+          "filterStyle",
+          "likesCount",
+          "isLiked",
+          "isSaved",
+          "likedByHandles",
+          "reactions",
+          "timestamp",
+          "comments",
+          "updatedAt"
+        ]) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+        data.authorUid is string && data.authorUid.size() > 0 && data.authorUid.size() <= 128 &&
+        data.athleteId is string && data.athleteId.size() > 0 && data.athleteId.size() <= 128 &&
+        data.athleteName is string && data.athleteName.size() > 0 && data.athleteName.size() <= 120 &&
+        data.athleteHandle is string && data.athleteHandle.size() > 0 && data.athleteHandle.size() <= 64 &&
+        data.athleteBelt is string && data.athleteBelt.size() > 0 && data.athleteBelt.size() <= 40 &&
+        data.athleteStripes is int && data.athleteStripes >= 0 && data.athleteStripes <= 4 &&
+        isValidUnit(data.unit) &&
+        data.caption is string && data.caption.size() <= 2200 &&
+        data.imageUrl is string && data.imageUrl.size() <= 950000 &&
+        data.timestamp is string && data.timestamp.size() > 0 && data.timestamp.size() <= 64 &&
+        data.likesCount is int && data.likesCount >= 0;
+    }
+
+    function isValidStory(data) {
+      return data.keys().hasAll([
+          "id",
+          "authorUid",
+          "athleteId",
+          "athleteName",
+          "athleteHandle",
+          "athleteBelt",
+          "athleteStripes",
+          "unit",
+          "mediaUrl",
+          "caption",
+          "createdAt"
+        ]) &&
+        data.keys().hasOnly([
+          "id",
+          "authorUid",
+          "athleteId",
+          "athleteName",
+          "athleteHandle",
+          "athleteAvatar",
+          "athleteBelt",
+          "athleteStripes",
+          "unit",
+          "mediaUrl",
+          "caption",
+          "timestamp",
+          "likesCount",
+          "isLiked",
+          "viewed",
+          "poll",
+          "createdAt"
+        ]) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+        data.authorUid is string && data.authorUid.size() > 0 && data.authorUid.size() <= 128 &&
+        data.athleteId is string && data.athleteId.size() > 0 && data.athleteId.size() <= 128 &&
+        data.athleteName is string && data.athleteName.size() > 0 && data.athleteName.size() <= 120 &&
+        data.athleteHandle is string && data.athleteHandle.size() > 0 && data.athleteHandle.size() <= 64 &&
+        data.athleteBelt is string && data.athleteBelt.size() > 0 && data.athleteBelt.size() <= 40 &&
+        data.athleteStripes is int && data.athleteStripes >= 0 && data.athleteStripes <= 4 &&
+        isValidUnit(data.unit) &&
+        data.mediaUrl is string && data.mediaUrl.size() <= 950000 &&
+        data.caption is string && data.caption.size() <= 500 &&
+        data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
+    }
+
+    function isValidScheduleSession(data) {
+      return data.keys().hasAll([
+          "id",
+          "unit",
+          "dayOfWeek",
+          "timeRange",
+          "title",
+          "instructor",
+          "category",
+          "maxCapacity",
+          "updatedAt"
+        ]) &&
+        data.keys().hasOnly([
+          "id",
+          "unit",
+          "dayOfWeek",
+          "timeRange",
+          "title",
+          "instructor",
+          "category",
+          "confirmedAthletes",
+          "maxCapacity",
+          "updatedAt"
+        ]) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+        isValidUnit(data.unit) &&
+        data.dayOfWeek is string && data.dayOfWeek.size() > 0 && data.dayOfWeek.size() <= 64 &&
+        data.timeRange is string && data.timeRange.size() > 0 && data.timeRange.size() <= 64 &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 160 &&
+        data.instructor is string && data.instructor.size() > 0 && data.instructor.size() <= 160 &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 64 &&
+        data.maxCapacity is int && data.maxCapacity >= 1 && data.maxCapacity <= 500 &&
+        data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    match /test/{testId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /admins/{uid} {
+      allow read: if isAuthenticated();
+      allow create, update: if isSuperAdmin() && isValidAdminUser(request.resource.data) && request.resource.data.uid == uid;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /athletes_public/{athleteId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        isValidAthletePublic(request.resource.data) &&
+        request.resource.data.id == athleteId &&
+        (
+          (request.resource.data.uid == request.auth.uid &&
+            (!("isAdmin" in request.resource.data) || request.resource.data.isAdmin == false || isSuperAdmin())) ||
+          isAdmin()
+        );
+      allow update: if isAuthenticated() &&
+        isValidAthletePublic(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        (
+          isAdmin() ||
+          (
+            resource.data.uid == request.auth.uid &&
+            request.resource.data.uid == resource.data.uid &&
+            request.resource.data.unit == resource.data.unit &&
+            request.resource.data.get("isAdmin", false) == resource.data.get("isAdmin", false)
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /users_private/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if (isOwner(uid) || isAdmin()) &&
+        isValidUserPrivate(request.resource.data) &&
+        request.resource.data.uid == uid;
+      allow update: if (isOwner(uid) || isAdmin()) &&
+        isValidUserPrivate(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /posts/{postId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        isValidFeedPost(request.resource.data) &&
+        request.resource.data.id == postId &&
+        request.resource.data.authorUid == request.auth.uid;
+      allow update: if isAuthenticated() &&
+        isValidFeedPost(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.authorUid == resource.data.authorUid &&
+        request.resource.data.unit == resource.data.unit;
+      allow delete: if isAuthenticated() &&
+        (resource.data.authorUid == request.auth.uid || isAdmin());
+    }
+
+    match /stories/{storyId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        isValidStory(request.resource.data) &&
+        request.resource.data.id == storyId &&
+        request.resource.data.authorUid == request.auth.uid;
+      allow update: if isAuthenticated() &&
+        isValidStory(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.authorUid == resource.data.authorUid &&
+        request.resource.data.unit == resource.data.unit;
+      allow delete: if isAuthenticated() &&
+        (resource.data.authorUid == request.auth.uid || isAdmin());
+    }
+
+    match /schedule_sessions/{sessionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() &&
+        isValidScheduleSession(request.resource.data) &&
+        request.resource.data.id == sessionId;
+      allow update: if isAuthenticated() &&
+        isValidScheduleSession(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        (
+          isAdmin() ||
+          (
+            request.resource.data.unit == resource.data.unit &&
+            request.resource.data.title == resource.data.title &&
+            request.resource.data.instructor == resource.data.instructor &&
+            request.resource.data.dayOfWeek == resource.data.dayOfWeek &&
+            request.resource.data.timeRange == resource.data.timeRange
+          )
+        );
+      allow delete: if isAdmin();
+    }
+  }
+}

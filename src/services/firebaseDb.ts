@@ -1,0 +1,523 @@
+import {
+  Firestore,
+  getFirestore,
+  initializeFirestore,
+  setLogLevel,
+  doc,
+  getDoc,
+  setDoc,
+  deleteDoc,
+  collection,
+  onSnapshot,
+  Unsubscribe,
+} from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
+import { app, auth } from './gmailAuth';
+import {
+  AthleteProfile,
+  FeedPost,
+  RegisteredAthleteAccount,
+  StoryItem,
+  TrainingClassSession,
+} from '../types/robur';
+import { isAthleteAdmin } from '../utils/socialLogic';
+
+let cachedDb: Firestore | null = null;
+
+export function getDb(): Firestore | null {
+  if (cachedDb) return cachedDb;
+  try {
+    setLogLevel('silent');
+    try {
+      cachedDb = initializeFirestore(
+        app,
+        { experimentalAutoDetectLongPolling: true },
+        firebaseConfig.firestoreDatabaseId
+      );
+    } catch {
+      cachedDb = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    }
+    return cachedDb;
+  } catch {
+    return null;
+  }
+}
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId: string | undefined;
+    email: string | null | undefined;
+    emailVerified: boolean | undefined;
+    isAnonymous: boolean | undefined;
+    tenantId: string | null | undefined;
+    providerInfo: {
+      providerId: string;
+      displayName: string | null;
+      email: string | null;
+      photoUrl: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): void {
+  const message = error instanceof Error ? error.message : String(error);
+  if (
+    message.includes('the client is offline') ||
+    message.includes('Could not reach Cloud Firestore backend') ||
+    message.includes('unavailable')
+  ) {
+    return;
+  }
+  const errInfo: FirestoreErrorInfo = {
+    error: message,
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData.map((provider) => ({
+          providerId: provider.providerId,
+          displayName: provider.displayName,
+          email: provider.email,
+          photoUrl: provider.photoURL,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+export async function testConnection(): Promise<boolean> {
+  if (!auth.currentUser) return false;
+  const db = getDb();
+  if (!db) return false;
+  try {
+    await getDoc(doc(db, 'test', 'connection'));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function syncAthletePublicToFirestore(
+  athlete: AthleteProfile,
+  email?: string,
+  isGmailVerified?: boolean
+): Promise<void> {
+  const db = getDb();
+  const uid = auth.currentUser?.uid;
+  if (!db || !uid) return;
+
+  const publicPath = `athletes_public/${athlete.id}`;
+  const nowIso = new Date().toISOString();
+
+  try {
+    await setDoc(doc(db, 'athletes_public', athlete.id), {
+      id: athlete.id,
+      uid,
+      name: athlete.name,
+      handle: athlete.handle,
+      avatar: athlete.avatar || '',
+      belt: athlete.belt,
+      stripes: athlete.stripes,
+      unit: athlete.unit,
+      role: athlete.role,
+      bio: athlete.bio || '',
+      isAdmin: isAthleteAdmin(athlete),
+      updatedAt: nowIso,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, publicPath);
+  }
+
+  if (email) {
+    const privatePath = `users_private/${uid}`;
+    try {
+      await setDoc(doc(db, 'users_private', uid), {
+        uid,
+        email,
+        athleteId: athlete.id,
+        isGmailVerified: Boolean(isGmailVerified),
+        updatedAt: nowIso,
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, privatePath);
+    }
+  }
+}
+
+export async function deleteAthletePublicFromFirestore(
+  athleteId: string
+): Promise<void> {
+  const db = getDb();
+  if (!db || !auth.currentUser) return;
+  const path = `athletes_public/${athleteId}`;
+  try {
+    await deleteDoc(doc(db, 'athletes_public', athleteId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function syncFeedPostToFirestore(post: FeedPost): Promise<void> {
+  const db = getDb();
+  const uid = auth.currentUser?.uid;
+  if (!db || !uid) return;
+  const path = `posts/${post.id}`;
+  try {
+    await setDoc(doc(db, 'posts', post.id), {
+      id: post.id,
+      authorUid: uid,
+      athleteId: post.athleteId,
+      athleteName: post.athleteName,
+      athleteHandle: post.athleteHandle,
+      athleteAvatar: post.athleteAvatar || '',
+      athleteBelt: post.athleteBelt,
+      athleteStripes: post.athleteStripes,
+      athleteRole: post.athleteRole || 'Atleta',
+      unit: post.location,
+      locationTag: post.techniqueTag || post.location,
+      caption: post.caption,
+      imageUrl: post.mediaUrl,
+      filterStyle: post.filterStyle || 'normal',
+      likesCount: post.likesCount,
+      isLiked: Boolean(post.isLiked),
+      isSaved: Boolean(post.isSaved),
+      likedByHandles: post.likedByHandles || [],
+      reactions: post.reactions || { oss: 0, fire: 0, strength: 0, trophy: 0 },
+      timestamp: post.timestamp,
+      comments: post.comments || [],
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteFeedPostFromFirestore(
+  postId: string
+): Promise<void> {
+  const db = getDb();
+  if (!db || !auth.currentUser) return;
+  const path = `posts/${postId}`;
+  try {
+    await deleteDoc(doc(db, 'posts', postId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function syncStoryToFirestore(story: StoryItem): Promise<void> {
+  const db = getDb();
+  const uid = auth.currentUser?.uid;
+  if (!db || !uid) return;
+  const path = `stories/${story.id}`;
+  try {
+    await setDoc(doc(db, 'stories', story.id), {
+      id: story.id,
+      authorUid: uid,
+      athleteId: story.athleteId,
+      athleteName: story.athleteName,
+      athleteHandle: story.athleteHandle,
+      athleteAvatar: story.athleteAvatar || '',
+      athleteBelt: story.athleteBelt,
+      athleteStripes: story.athleteStripes,
+      unit: story.unit,
+      mediaUrl: story.mediaUrl,
+      caption: story.caption,
+      timestamp: story.timestamp,
+      likesCount: Number(story.likesCount) || 0,
+      isLiked: Boolean(story.isLiked),
+      viewed: Boolean(story.viewed),
+      createdAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function syncScheduleSessionToFirestore(
+  session: TrainingClassSession
+): Promise<void> {
+  const db = getDb();
+  if (!db || !auth.currentUser) return;
+  const path = `schedule_sessions/${session.id}`;
+  try {
+    await setDoc(doc(db, 'schedule_sessions', session.id), {
+      id: session.id,
+      unit: session.unit,
+      dayOfWeek: session.dayOfWeek,
+      timeRange: session.timeRange,
+      title: session.title,
+      instructor: session.instructorName,
+      category: session.modality,
+      confirmedAthletes: session.confirmedAttendees || [],
+      maxCapacity: 30,
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteScheduleSessionFromFirestore(
+  sessionId: string
+): Promise<void> {
+  const db = getDb();
+  if (!db || !auth.currentUser) return;
+  const path = `schedule_sessions/${sessionId}`;
+  try {
+    await deleteDoc(doc(db, 'schedule_sessions', sessionId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeToFirestoreCollections(callbacks: {
+  onPostsUpdate: (remotePosts: FeedPost[]) => void;
+  onStoriesUpdate: (remoteStories: StoryItem[]) => void;
+  onAthletesUpdate: (remoteAthletes: AthleteProfile[]) => void;
+  onScheduleUpdate: (remoteSessions: TrainingClassSession[]) => void;
+}): Unsubscribe {
+  const db = getDb();
+  if (!db || !auth.currentUser) {
+    return () => {};
+  }
+
+  const unsubPosts = onSnapshot(
+    collection(db, 'posts'),
+    (snapshot) => {
+      const items: FeedPost[] = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (d && d.id && d.athleteId) {
+          items.push({
+            id: d.id,
+            athleteId: d.athleteId,
+            athleteName: d.athleteName,
+            athleteHandle: d.athleteHandle,
+            athleteAvatar: d.athleteAvatar || '',
+            athleteBelt: d.athleteBelt,
+            athleteStripes: d.athleteStripes,
+            athleteRole: d.athleteRole || 'Atleta',
+            location: d.unit,
+            techniqueTag: d.locationTag || undefined,
+            caption: d.caption,
+            mediaUrl: d.imageUrl,
+            mediaType: 'photo',
+            filterStyle: d.filterStyle || 'normal',
+            likesCount: Number(d.likesCount) || 0,
+            isLiked: Boolean(d.isLiked),
+            isSaved: Boolean(d.isSaved),
+            likedByHandles: Array.isArray(d.likedByHandles)
+              ? d.likedByHandles
+              : [],
+            reactions: d.reactions || {
+              oss: 0,
+              fire: 0,
+              strength: 0,
+              trophy: 0,
+            },
+            timestamp: d.timestamp || 'Agora mesmo',
+            comments: Array.isArray(d.comments) ? d.comments : [],
+          });
+        }
+      });
+      if (items.length > 0) {
+        callbacks.onPostsUpdate(items);
+      }
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'posts');
+      } catch {
+        // Logged via handleFirestoreError
+      }
+    }
+  );
+
+  const unsubStories = onSnapshot(
+    collection(db, 'stories'),
+    (snapshot) => {
+      const items: StoryItem[] = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (d && d.id && d.athleteId) {
+          items.push({
+            id: d.id,
+            athleteId: d.athleteId,
+            athleteName: d.athleteName,
+            athleteHandle: d.athleteHandle,
+            athleteAvatar: d.athleteAvatar || '',
+            athleteBelt: d.athleteBelt,
+            athleteStripes: d.athleteStripes,
+            unit: d.unit,
+            mediaUrl: d.mediaUrl,
+            caption: d.caption,
+            timestamp: d.timestamp || 'Agora',
+            likesCount: Number(d.likesCount) || 0,
+            isLiked: Boolean(d.isLiked),
+            viewed: Boolean(d.viewed),
+          });
+        }
+      });
+      if (items.length > 0) {
+        callbacks.onStoriesUpdate(items);
+      }
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'stories');
+      } catch {
+        // Logged via handleFirestoreError
+      }
+    }
+  );
+
+  const unsubAthletes = onSnapshot(
+    collection(db, 'athletes_public'),
+    (snapshot) => {
+      const items: AthleteProfile[] = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (d && d.id && d.handle) {
+          items.push({
+            id: d.id,
+            name: d.name,
+            handle: d.handle,
+            avatar: d.avatar || '',
+            belt: d.belt,
+            stripes: d.stripes,
+            unit: d.unit,
+            role: d.role || 'Atleta',
+            bio: d.bio || '',
+            statusNoTatame: 'Pronto para o treino · Oss!',
+            isAdmin: Boolean(d.isAdmin),
+            isOnline: true,
+            stats: {
+              followersCount: 0,
+              followingCount: 0,
+            },
+          });
+        }
+      });
+      if (items.length > 0) {
+        callbacks.onAthletesUpdate(items);
+      }
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'athletes_public');
+      } catch {
+        // Logged via handleFirestoreError
+      }
+    }
+  );
+
+  const unsubSchedule = onSnapshot(
+    collection(db, 'schedule_sessions'),
+    (snapshot) => {
+      const items: TrainingClassSession[] = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (d && d.id && d.unit) {
+          items.push({
+            id: d.id,
+            unit: d.unit,
+            dayOfWeek: d.dayOfWeek,
+            timeRange: d.timeRange,
+            title: d.title,
+            instructorName: d.instructor,
+            instructorBelt: 'Faixa Preta',
+            modality: d.category || 'Jiu-Jitsu Adulto',
+            isCheckedIn: false,
+            focusTopic: d.title,
+            confirmedAttendees: Array.isArray(d.confirmedAthletes)
+              ? d.confirmedAthletes
+              : [],
+          });
+        }
+      });
+      if (items.length > 0) {
+        callbacks.onScheduleUpdate(items);
+      }
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'schedule_sessions');
+      } catch {
+        // Logged via handleFirestoreError
+      }
+    }
+  );
+
+  return () => {
+    unsubPosts();
+    unsubStories();
+    unsubAthletes();
+    unsubSchedule();
+  };
+}
+
+export function mergeRemoteAthletesIntoAccounts(
+  localAccounts: RegisteredAthleteAccount[],
+  remoteAthletes: AthleteProfile[]
+): RegisteredAthleteAccount[] {
+  const byId = new Map<string, RegisteredAthleteAccount>();
+  for (const acc of localAccounts) {
+    byId.set(acc.athlete.id, acc);
+  }
+  let changed = false;
+  for (const remote of remoteAthletes) {
+    const existing = byId.get(remote.id);
+    if (!existing) {
+      byId.set(remote.id, {
+        athlete: remote,
+        email: '',
+        password: '',
+        createdAt: new Date().toISOString().slice(0, 10),
+      });
+      changed = true;
+    } else if (
+      existing.athlete.belt !== remote.belt ||
+      existing.athlete.stripes !== remote.stripes ||
+      existing.athlete.isAdmin !== remote.isAdmin ||
+      existing.athlete.bio !== remote.bio ||
+      existing.athlete.avatar !== remote.avatar
+    ) {
+      byId.set(remote.id, {
+        ...existing,
+        athlete: {
+          ...existing.athlete,
+          belt: remote.belt,
+          stripes: remote.stripes,
+          isAdmin: remote.isAdmin,
+          bio: remote.bio,
+          avatar: remote.avatar,
+        },
+      });
+      changed = true;
+    }
+  }
+  return changed ? Array.from(byId.values()) : localAccounts;
+}

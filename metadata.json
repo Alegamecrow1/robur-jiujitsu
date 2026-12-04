@@ -1,0 +1,6 @@
+{
+  "name": "Robur Jiu Jitsu Social",
+  "description": "Rede social exclusiva para os atletas e professores da academia Robur Jiu Jitsu — Glória e Brio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

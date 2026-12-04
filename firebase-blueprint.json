@@ -1,0 +1,342 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Tracks administrators promoted by the sole super-admin Alessandro Martins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "handle": {
+          "type": "string",
+          "description": "Robur athlete handle."
+        },
+        "promotedByUid": {
+          "type": "string",
+          "description": "UID of the super-admin who promoted this user."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp when admin privileges were granted."
+        }
+      },
+      "required": ["uid", "handle", "promotedByUid", "createdAt"]
+    },
+    "AthletePublicProfile": {
+      "title": "AthletePublicProfile",
+      "description": "Publicly visible Robur Jiu Jitsu athlete profile (strictly no PII/emails).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Athlete profile identifier."
+        },
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Full athlete name."
+        },
+        "handle": {
+          "type": "string",
+          "description": "Unique @handle."
+        },
+        "avatar": {
+          "type": "string",
+          "description": "Optional profile image URL or data URI."
+        },
+        "belt": {
+          "type": "string",
+          "description": "Official IBJJF belt color."
+        },
+        "stripes": {
+          "type": "integer",
+          "description": "Number of belt stripes (0 to 4)."
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["Robur Portugal", "Sede Vila Laura - Salvador"],
+          "description": "Locked official Robur academy unit selected at registration."
+        },
+        "role": {
+          "type": "string",
+          "description": "Athlete role title."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short athlete biography."
+        },
+        "isAdmin": {
+          "type": "boolean",
+          "description": "Whether the athlete holds admin privileges."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last profile update."
+        }
+      },
+      "required": ["id", "uid", "name", "handle", "belt", "stripes", "unit", "role", "bio", "updatedAt"]
+    },
+    "UserPrivateRecord": {
+      "title": "UserPrivateRecord",
+      "description": "Private user account data containing Gmail verification state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Gmail address."
+        },
+        "athleteId": {
+          "type": "string",
+          "description": "Associated public athlete profile ID."
+        },
+        "isGmailVerified": {
+          "type": "boolean",
+          "description": "Whether Gmail confirmation code has been verified."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp."
+        }
+      },
+      "required": ["uid", "email", "athleteId", "isGmailVerified", "updatedAt"]
+    },
+    "FeedPostDocument": {
+      "title": "FeedPostDocument",
+      "description": "Global feed post connecting Robur Portugal and Salvador athletes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Post ID."
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the post author."
+        },
+        "athleteId": {
+          "type": "string",
+          "description": "Author athlete ID."
+        },
+        "athleteName": {
+          "type": "string",
+          "description": "Author display name."
+        },
+        "athleteHandle": {
+          "type": "string",
+          "description": "Author @handle."
+        },
+        "athleteBelt": {
+          "type": "string",
+          "description": "Author belt at time of post."
+        },
+        "athleteStripes": {
+          "type": "integer",
+          "description": "Author stripes (0-4)."
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["Robur Portugal", "Sede Vila Laura - Salvador"],
+          "description": "Academy unit."
+        },
+        "caption": {
+          "type": "string",
+          "description": "Post caption text."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Post photo or card URL."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Display or ISO timestamp."
+        },
+        "likesCount": {
+          "type": "integer",
+          "description": "Total likes count."
+        }
+      },
+      "required": [
+        "id",
+        "authorUid",
+        "athleteId",
+        "athleteName",
+        "athleteHandle",
+        "athleteBelt",
+        "athleteStripes",
+        "unit",
+        "caption",
+        "imageUrl",
+        "timestamp",
+        "likesCount"
+      ]
+    },
+    "StoryDocument": {
+      "title": "StoryDocument",
+      "description": "24-hour vertical story from a Robur athlete.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Story ID."
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the story author."
+        },
+        "athleteId": {
+          "type": "string",
+          "description": "Author athlete ID."
+        },
+        "athleteName": {
+          "type": "string",
+          "description": "Author display name."
+        },
+        "athleteHandle": {
+          "type": "string",
+          "description": "Author @handle."
+        },
+        "athleteBelt": {
+          "type": "string",
+          "description": "Author belt color."
+        },
+        "athleteStripes": {
+          "type": "integer",
+          "description": "Author stripes (0-4)."
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["Robur Portugal", "Sede Vila Laura - Salvador"],
+          "description": "Academy unit."
+        },
+        "mediaUrl": {
+          "type": "string",
+          "description": "Story visual image or card URL."
+        },
+        "caption": {
+          "type": "string",
+          "description": "Story caption."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO creation timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "authorUid",
+        "athleteId",
+        "athleteName",
+        "athleteHandle",
+        "athleteBelt",
+        "athleteStripes",
+        "unit",
+        "mediaUrl",
+        "caption",
+        "createdAt"
+      ]
+    },
+    "ScheduleSessionDocument": {
+      "title": "ScheduleSessionDocument",
+      "description": "Tatame training session and check-in roster for Robur Portugal or Salvador.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Session ID."
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["Robur Portugal", "Sede Vila Laura - Salvador"],
+          "description": "Academy unit."
+        },
+        "dayOfWeek": {
+          "type": "string",
+          "description": "Day of week."
+        },
+        "timeRange": {
+          "type": "string",
+          "description": "Class time range."
+        },
+        "title": {
+          "type": "string",
+          "description": "Modality title."
+        },
+        "instructor": {
+          "type": "string",
+          "description": "Instructor name."
+        },
+        "category": {
+          "type": "string",
+          "description": "Modality category."
+        },
+        "maxCapacity": {
+          "type": "integer",
+          "description": "Maximum mat capacity."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last check-in or schedule change."
+        }
+      },
+      "required": [
+        "id",
+        "unit",
+        "dayOfWeek",
+        "timeRange",
+        "title",
+        "instructor",
+        "category",
+        "maxCapacity",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Admin role markers managed exclusively by super-admin Alessandro Martins."
+    },
+    "/athletes_public/{athleteId}": {
+      "schema": {
+        "$ref": "#/entities/AthletePublicProfile"
+      },
+      "description": "Public athlete profiles (no PII) readable by authenticated community members."
+    },
+    "/users_private/{uid}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivateRecord"
+      },
+      "description": "Private user account records containing Gmail address and verification status."
+    },
+    "/posts/{postId}": {
+      "schema": {
+        "$ref": "#/entities/FeedPostDocument"
+      },
+      "description": "Global feed posts shared across Robur Portugal and Salvador."
+    },
+    "/stories/{storyId}": {
+      "schema": {
+        "$ref": "#/entities/StoryDocument"
+      },
+      "description": "Vertical stories shared by athletes."
+    },
+    "/schedule_sessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/ScheduleSessionDocument"
+      },
+      "description": "Official training sessions and mat check-in rosters."
+    }
+  }
+}
