@@ -21,6 +21,7 @@ import {
   filterSessionsForDate,
   formatLocalDateIso,
   getAthleteTurmaCategory,
+  getAcademyClock,
   getSessionAttendeesForDate,
   getSessionTurmaCategory,
   getVisibleConfirmedCheckInsForSede,
@@ -120,10 +121,10 @@ export const TatameScheduleView: React.FC<TatameScheduleViewProps> = ({
   onOpenFullScheduleTab,
   onInspectAthlete,
 }) => {
-  const [now, setNow] = useState<Date>(() => new Date());
+  const [now, setNow] = useState<Date>(() => getAcademyClock(currentAthlete.unit));
   const [weekOffset, setWeekOffset] = useState<number>(0);
   const [selectedDateIso, setSelectedDateIso] = useState<string>(() =>
-    formatLocalDateIso(new Date())
+    formatLocalDateIso(getAcademyClock(currentAthlete.unit))
   );
   const [viewMode, setViewMode] = useState<'calendar_by_day' | 'turmas_grade'>(
     'calendar_by_day'
@@ -144,10 +145,10 @@ export const TatameScheduleView: React.FC<TatameScheduleViewProps> = ({
   // Live clock tick every 15 seconds so time cutoffs update automatically
   useEffect(() => {
     const interval = window.setInterval(() => {
-      setNow(new Date());
+      setNow(getAcademyClock(currentAthlete.unit));
     }, 15000);
     return () => window.clearInterval(interval);
-  }, []);
+  }, [currentAthlete.unit]);
 
   // Auto-close the celebration overlay after 3.4 seconds
   useEffect(() => {

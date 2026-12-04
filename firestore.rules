@@ -295,15 +295,16 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users_private/$(request.auth.uid)).data;
     }
 
-    function myTrainingUnit() {
-      return get(/databases/$(database)/documents/athletes_public/$(myTrainingProfile().athleteId)).data.unit;
+    function myTrainingAthlete() {
+      return get(/databases/$(database)/documents/athletes_public/$(myTrainingProfile().athleteId)).data;
     }
 
     function sameTrainingScope(data) {
       return isAuthenticated() &&
+        myTrainingAthlete().uid == request.auth.uid &&
         data.trainingClass in ["Adulta", "Juvenil"] &&
         data.trainingClass == myTrainingProfile().trainingClass &&
-        data.unit == myTrainingUnit();
+        data.unit == myTrainingAthlete().unit;
     }
 
     function existingSessionMatches(data) {

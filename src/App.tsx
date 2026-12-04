@@ -36,7 +36,6 @@ import {
   filterFeedPosts,
   getAthleteTurmaCategory,
   isAthleteAdmin,
-  isAthleteConfirmedInSession,
   markStoryViewed,
   getSessionTurmaCategory,
   getAcademyClock,
@@ -241,7 +240,7 @@ export default function App() {
               const byId = new Map(INITIAL_TRAINING_SCHEDULE.map(s => [s.id, s]));
               for (const rs of remoteSessions) {
                 const existing = byId.get(rs.id);
-                byId.set(rs.id, { ...existing, ...rs, turmaCategory: rs.turmaCategory || (existing ? getSessionTurmaCategory(existing) : getSessionTurmaCategory(rs)) });
+                byId.set(rs.id, { ...existing, ...rs, turmaCategory: getSessionTurmaCategory(rs) });
               }
               return Array.from(byId.values());
             }),
