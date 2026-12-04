@@ -18,6 +18,7 @@ import {
   Unsubscribe,
 } from 'firebase/firestore';
 import {getYouTubeVideoId,canonicalYouTubeUrl} from '../utils/youtubeVideo';
+import {parseDriveVideoLink,driveVideoUrl} from '../utils/driveVideo';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { app, auth } from './gmailAuth';
 import {
@@ -342,8 +343,9 @@ export async function syncFeedPostToFirestore(post: FeedPost): Promise<FeedPost>
   if (post.caption.length > 2200) throw new Error('A legenda pode ter até 2.200 caracteres.');
   const youtubeId=post.mediaType==='video'?getYouTubeVideoId(post.mediaUrl):null;
   let mediaUrl:string;
-  if(youtubeId){mediaUrl=canonicalYouTubeUrl(youtubeId);}else{
-  if(!post.mediaUrl.startsWith('data:'))throw new Error('Use um arquivo da galeria ou um link do YouTube.');
+  const driveFile=post.mediaType==='video'?parseDriveVideoLink(post.mediaUrl):null;
+  if(driveFile){mediaUrl=driveVideoUrl(driveFile);}else if(youtubeId){mediaUrl=canonicalYouTubeUrl(youtubeId);}else{
+  if(!post.mediaUrl.startsWith('data:'))throw new Error('Use um arquivo da galeria ou um link do YouTube ou Google Drive.');
   const media=await (await fetch(post.mediaUrl)).blob();
   const validType=post.mediaType==='video'?/^video\/(mp4|webm|quicktime|ogg|x-m4v)$/i:/^image\/(jpeg|png|webp|gif|avif|heic|heif)$/i;
   if(!post.mediaUrl.startsWith('data:')||!validType.test(media.type))throw new Error('Formato não suportado. Use uma foto JPG, PNG, WebP ou um vídeo MP4/WebM.');

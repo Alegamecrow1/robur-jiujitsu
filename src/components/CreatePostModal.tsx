@@ -4,6 +4,7 @@ import { BjjBeltVisual } from './BjjBeltVisual';
 import { AthleteAvatar } from './AthleteAvatar';
 import { getFilterCssClass } from './FeedPostCard';
 import {getYouTubeVideoId,canonicalYouTubeUrl} from '../utils/youtubeVideo';
+import {parseDriveVideoLink,driveVideoUrl} from '../utils/driveVideo';
 import { Camera, Send, Sparkles, Type, Upload, X } from 'lucide-react';
 
 interface CreatePostModalProps {
@@ -148,6 +149,9 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
   onCreatePost,
 }) => {
   const [sourceMode, setSourceMode] = useState<'upload' | 'card' | 'youtube'>('upload');
+  const [videoProvider,setVideoProvider]=useState<'drive'|'youtube'>('drive');
+  const [driveLink,setDriveLink]=useState('');
+  const driveFile=parseDriveVideoLink(driveLink);
   const [youtubeLink,setYoutubeLink]=useState('');
   const youtubeId=getYouTubeVideoId(youtubeLink);
   const [uploadedMediaUrl, setUploadedMediaUrl] = useState<string>('');
@@ -199,7 +203,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
   };
 
   const activeMediaUrl =
-    sourceMode === 'youtube' ? (youtubeId?canonicalYouTubeUrl(youtubeId):'') : sourceMode === 'upload' ? uploadedMediaUrl : generatedCardUrl;
+    sourceMode === 'youtube' ? (videoProvider==='drive'?(driveFile?driveVideoUrl(driveFile):''):(youtubeId?canonicalYouTubeUrl(youtubeId):'')) : sourceMode === 'upload' ? uploadedMediaUrl : generatedCardUrl;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -210,7 +214,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
       );
       return;
     }
-    if(sourceMode==='youtube'&&!youtubeId){setValidationError('Cole um link válido de um vídeo do YouTube.');return;}
+    if(sourceMode==='youtube'&&!activeMediaUrl){setValidationError(videoProvider==='drive'?'Cole o link de um arquivo de vídeo do Google Drive, não de uma pasta.':'Cole um link válido de um vídeo do YouTube.');return;}
     if (!caption.trim()) {
       setValidationError('Escreva uma legenda sobre o seu treino antes de publicar.');
       return;
@@ -334,12 +338,26 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
             {sourceMode === 'youtube' ? (
               <div className="rounded-xl border border-emerald-600/50 bg-[#101b14] p-4 space-y-3">
                 <h3 className="font-bold text-white">Publicar vídeo longo</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={()=>{setVideoProvider('drive');setValidationError('')}} className={'rounded-lg px-3 py-2 text-sm font-bold '+(videoProvider==='drive'?'bg-[#238852] text-white':'bg-black/30 text-neutral-300')}>Google Drive</button>
+                  <button type="button" onClick={()=>{setVideoProvider('youtube');setValidationError('')}} className={'rounded-lg px-3 py-2 text-sm font-bold '+(videoProvider==='youtube'?'bg-[#238852] text-white':'bg-black/30 text-neutral-300')}>YouTube</button>
+                </div>
+                {videoProvider==='drive'?<div className="space-y-3">
+                  <p className="text-xs text-neutral-300">Vídeos muito longos (inclusive 5 horas): envie ao Google Drive, copie o link do arquivo e cole abaixo. O limite depende do espaço disponível na sua conta.</p>
+                  <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg bg-[#238852] px-4 py-2 text-sm font-bold text-white">Enviar vídeo no Google Drive ↗</a>
+                  <p className="text-xs text-neutral-300">No Drive: Compartilhar → Acesso geral → Qualquer pessoa com o link → Leitor. Use essa opção somente se puder compartilhar o vídeo com terceiros; para acesso restrito, autorize os espectadores individualmente no Drive.</p>
+                  <label htmlFor="drive-post-url" className="block text-xs font-semibold text-white">Link do arquivo de vídeo</label>
+                  <input id="drive-post-url" type="url" placeholder="https://drive.google.com/file/d/..." maxLength={2048} value={driveLink} onChange={e=>{setDriveLink(e.target.value);setValidationError('')}} className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-3 text-sm text-white"/>
+                  {driveFile&&<p className="text-xs text-emerald-300">Link válido. Confirme que o vídeo está processado e acessível aos espectadores.</p>}
+                  <p className="text-[11px] text-neutral-400">O arquivo permanece no seu Google Drive. A Robur salva o link e a legenda na sua conta. O acesso depende das permissões do Drive.</p>
+                </div>:<div className="space-y-3">
                 <p className="text-xs text-neutral-300">Envie o vídeo ao YouTube como público ou não listado e permita a incorporação. Depois cole o link aqui. Ideal para aulas e campeonatos de até 5 horas (sujeito aos limites do YouTube).</p>
                 <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg bg-[#238852] px-4 py-2 text-sm font-bold text-white">Enviar vídeo no YouTube ↗</a>
                 <label htmlFor="youtube-post-url" className="block text-xs font-semibold text-white">Link do vídeo</label>
                 <input id="youtube-post-url" type="url" placeholder="https://youtu.be/..." maxLength={2048} value={youtubeLink} onChange={e=>{setYoutubeLink(e.target.value);setValidationError('')}} className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-3 text-sm text-white"/>
                 {youtubeId&&<div className="text-xs text-emerald-300">Link válido. A reprodução depende da disponibilidade do vídeo no YouTube.</div>}
                 <p className="text-[11px] text-neutral-400">Vídeos não listados podem ser vistos por qualquer pessoa com o link. A publicação ficará na sua conta Robur, mas o arquivo ficará no YouTube.</p>
+                </div>}
               </div>
             ) : sourceMode === 'upload' ? (
               <div className="space-y-3">

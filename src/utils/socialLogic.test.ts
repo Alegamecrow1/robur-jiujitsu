@@ -1174,3 +1174,15 @@ test('YouTube publication links are canonicalized and restricted to YouTube host
  assert.equal(getYouTubeVideoId('https://evil.test/'+id),null);
  assert.equal(getYouTubeVideoId('javascript:alert(1)'),null);
 });
+
+test('Google Drive video links preserve resource keys and reject other hosts and folders',async()=>{
+ const {parseDriveVideoLink,driveVideoUrl}=await import('./driveVideo');
+ const id='abcDEF1234567890';
+ const link='https://drive.google.com/file/d/'+id+'/view?usp=sharing&resourcekey=0-Abc123';
+ const file=parseDriveVideoLink(link);
+ assert.deepEqual(file,{id,resourceKey:'0-Abc123'});
+ assert.equal(driveVideoUrl(file!,true),'https://drive.google.com/file/d/'+id+'/preview?resourcekey=0-Abc123');
+ assert.equal(parseDriveVideoLink('https://drive.google.com.evil.test/file/d/'+id+'/view'),null);
+ assert.equal(parseDriveVideoLink('https://drive.google.com/drive/folders/'+id),null);
+ assert.equal(parseDriveVideoLink('https://drive.google.com/open?id='+id)?.id,id);
+});
