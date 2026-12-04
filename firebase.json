@@ -4,8 +4,5 @@
       "database": "ai-studio-roburjiujitsusoc-283628c9-d213-4dff-81bd-9e75a7692e47",
       "rules": "firestore.rules"
     }
-  ],
-  "storage": {
-    "rules": "storage.rules"
-  }
+  ]
 }

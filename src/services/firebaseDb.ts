@@ -17,7 +17,6 @@ import {
   onSnapshot,
   Unsubscribe,
 } from 'firebase/firestore';
-import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { app, auth } from './gmailAuth';
 import {
@@ -307,23 +306,45 @@ export async function deleteAthletePublicFromFirestore(
   }
 }
 
-/** Durable post publication. Small images fit in Firestore; larger media lives in Firebase Storage. */
+/** Keep images under the Firestore document limit without requiring a billing account. */
+async function compressPostImage(dataUrl:string):Promise<string>{
+  if(dataUrl.length<=740000)return dataUrl;
+  const image=new Image();
+  await new Promise<void>((resolve,reject)=>{
+    image.onload=()=>resolve();
+    image.onerror=()=>reject(new Error('Não foi possível ler a foto. Tente JPG ou PNG.'));
+    image.src=dataUrl;
+  });
+  if(!image.naturalWidth||!image.naturalHeight)throw new Error('Imagem inválida.');
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d');
+  if(!ctx)throw new Error('O navegador não conseguiu preparar a foto.');
+  for(const size of [1600,1280,1024,800,600,400]){
+    const scale=Math.min(1,size/Math.max(image.naturalWidth,image.naturalHeight));
+    canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+    ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    for(const quality of [.86,.72,.58,.44]){
+      const encoded=canvas.toDataURL('image/jpeg',quality);
+      if(encoded.length<=740000&&encoded.startsWith('data:image/'))return encoded;
+    }
+  }
+  throw new Error('Não foi possível comprimir esta foto. Escolha uma imagem menor.');
+}
+
+/** Permanent posts using Firestore only, compatible with the Spark plan. */
 export async function syncFeedPostToFirestore(post: FeedPost): Promise<FeedPost> {
   const db = getDb(), user = auth.currentUser;
   if (!db || !user) throw new Error('Entre novamente para publicar.');
   requireVerifiedGoogle(user);
-  if (!post.mediaUrl.startsWith('data:')) throw new Error('Selecione um arquivo da sua galeria.');
   if (post.caption.length > 2200) throw new Error('A legenda pode ter até 2.200 caracteres.');
-  const media = await (await fetch(post.mediaUrl)).blob();
-  const validType = post.mediaType === 'video' ? /^video\/(mp4|webm|quicktime|ogg|x-m4v)$/i : /^image\/(jpeg|png|webp|gif|avif|heic|heif)$/i;
-  if (!validType.test(media.type)) throw new Error('Formato não suportado. Use JPG, PNG, WebP, GIF, AVIF, HEIC, MP4 ou WebM.');
-  if (media.size > (post.mediaType === 'video' ? 50 : 10)*1024*1024) throw new Error('Arquivo muito grande. Limite: 10 MB para fotos e 50 MB para vídeos.');
-  let mediaUrl=post.mediaUrl;
-  if (post.mediaUrl.length>450000 || post.mediaType==='video') {
-    const mediaRef=storageRef(getStorage(app), 'post_media/'+user.uid+'/'+post.id+'/'+(post.mediaType==='video'?'video':'photo'));
-    await uploadBytes(mediaRef,media,{contentType:media.type,cacheControl:'private,max-age=3600'});
-    mediaUrl=await getDownloadURL(mediaRef);
-  }
+  const media=await (await fetch(post.mediaUrl)).blob();
+  const validType=post.mediaType==='video'?/^video\/(mp4|webm|quicktime|ogg|x-m4v)$/i:/^image\/(jpeg|png|webp|gif|avif|heic|heif)$/i;
+  if(!post.mediaUrl.startsWith('data:')||!validType.test(media.type))throw new Error('Formato não suportado. Use uma foto JPG, PNG, WebP ou um vídeo MP4/WebM.');
+  if(media.size>(post.mediaType==='video'?500*1024:10*1024*1024))throw new Error(post.mediaType==='video'?'No plano gratuito, vídeos precisam ter até 500 KB. Envie uma foto ou um vídeo bem curto e comprimido.':'A foto pode ter até 10 MB antes da compressão.');
+  const mediaUrl=post.mediaType==='photo'?await compressPostImage(post.mediaUrl):post.mediaUrl;
+  if(mediaUrl.length>740000)throw new Error('Arquivo acima do limite do plano gratuito.');
   if(auth.currentUser?.uid!==user.uid)throw new Error('A sessão mudou. Entre na conta original.');
   const createdAt=post.createdAt||new Date().toISOString();
   const persisted:FeedPost={...post,authorUid:user.uid,createdAt,mediaUrl,timestamp:new Date(createdAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})};

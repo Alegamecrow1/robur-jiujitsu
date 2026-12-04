@@ -182,7 +182,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     const isVideo = file.type.startsWith('video/');
-    if(file.size>(isVideo?50:10)*1024*1024){setValidationError('Limite: 10 MB para fotos e 50 MB para vídeos.');return;}
+    if(file.size>(isVideo?500*1024:10*1024*1024)){setValidationError(isVideo?'Vídeo acima de 500 KB. Comprima o vídeo ou escolha uma foto.':'Fotos de até 10 MB são aceitas e comprimidas automaticamente.');return;}
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -221,7 +221,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
       location,
       techniqueTag: techniqueTag.trim() || undefined,
       alsoShareToStory,
-    });}catch(err){const code=typeof err==='object'&&err!==null&&'code' in err?String(err.code):'';setValidationError(code.includes('permission-denied')||code.includes('unauthorized')?'O Firebase recusou o envio. Confira as regras publicadas do Firestore e do Storage. Sua publicação não foi confirmada.':code.includes('quota')?'Limite de armazenamento atingido. A publicação não foi confirmada.':err instanceof Error?err.message:'Não foi possível publicar. Tente novamente.');}finally{publishingRef.current=false;setPublishing(false);}
+    });}catch(err){const code=typeof err==='object'&&err!==null&&'code' in err?String(err.code):'';setValidationError(code.includes('permission-denied')||code.includes('unauthorized')?'O Firebase recusou o envio. Confira as regras publicadas do Firestore. Sua publicação não foi confirmada.':code.includes('quota')?'Limite de armazenamento atingido. A publicação não foi confirmada.':err instanceof Error?err.message:'Não foi possível publicar. Tente novamente.');}finally{publishingRef.current=false;setPublishing(false);}
   };
 
   return (
@@ -368,7 +368,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
                         Selecione uma foto ou vídeo real do seu dispositivo
                       </p>
                       <p className="text-[11px] text-neutral-400">
-                        Não usamos fotos aleatórias: apenas o que você carregar aparece no seu perfil.
+                        Fotos até 10 MB (compressão automática). Vídeos até 500 KB. Publicações permanentes no plano gratuito.
                       </p>
                     </div>
                     <span className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-[#238852] px-4 py-2 text-xs font-semibold text-white">
