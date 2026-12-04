@@ -17,6 +17,7 @@ import {
   onSnapshot,
   Unsubscribe,
 } from 'firebase/firestore';
+import {getYouTubeVideoId,canonicalYouTubeUrl} from '../utils/youtubeVideo';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { app, auth } from './gmailAuth';
 import {
@@ -339,11 +340,16 @@ export async function syncFeedPostToFirestore(post: FeedPost): Promise<FeedPost>
   if (!db || !user) throw new Error('Entre novamente para publicar.');
   requireVerifiedGoogle(user);
   if (post.caption.length > 2200) throw new Error('A legenda pode ter até 2.200 caracteres.');
+  const youtubeId=post.mediaType==='video'?getYouTubeVideoId(post.mediaUrl):null;
+  let mediaUrl:string;
+  if(youtubeId){mediaUrl=canonicalYouTubeUrl(youtubeId);}else{
+  if(!post.mediaUrl.startsWith('data:'))throw new Error('Use um arquivo da galeria ou um link do YouTube.');
   const media=await (await fetch(post.mediaUrl)).blob();
   const validType=post.mediaType==='video'?/^video\/(mp4|webm|quicktime|ogg|x-m4v)$/i:/^image\/(jpeg|png|webp|gif|avif|heic|heif)$/i;
   if(!post.mediaUrl.startsWith('data:')||!validType.test(media.type))throw new Error('Formato não suportado. Use uma foto JPG, PNG, WebP ou um vídeo MP4/WebM.');
   if(media.size>(post.mediaType==='video'?500*1024:10*1024*1024))throw new Error(post.mediaType==='video'?'No plano gratuito, vídeos precisam ter até 500 KB. Envie uma foto ou um vídeo bem curto e comprimido.':'A foto pode ter até 10 MB antes da compressão.');
-  const mediaUrl=post.mediaType==='photo'?await compressPostImage(post.mediaUrl):post.mediaUrl;
+  mediaUrl=post.mediaType==='photo'?await compressPostImage(post.mediaUrl):post.mediaUrl;
+  }
   if(mediaUrl.length>740000)throw new Error('Arquivo acima do limite do plano gratuito.');
   if(auth.currentUser?.uid!==user.uid)throw new Error('A sessão mudou. Entre na conta original.');
   const createdAt=post.createdAt||new Date().toISOString();

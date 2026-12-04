@@ -22,6 +22,7 @@ import {
 import { BjjBeltVisual } from './BjjBeltVisual';
 import { AthleteAvatar } from './AthleteAvatar';
 import { FeedPostCard, getFilterCssClass } from './FeedPostCard';
+import {getYouTubeVideoId} from '../utils/youtubeVideo';
 import {
   Award,
   Bookmark,
@@ -757,7 +758,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onClick={() => setLayoutMode('feed')}
                 className="group relative aspect-square rounded-md overflow-hidden bg-[#141414] border border-white/15 cursor-pointer"
               >
-                {post.mediaType === 'video' ? (
+                {post.mediaType === 'video' && getYouTubeVideoId(post.mediaUrl) ? (
+                  <div className="w-full h-full grid place-items-center bg-[#0b1e14] text-emerald-300 font-semibold text-xs"><div className="text-center"><span className="block text-3xl">▶</span>Vídeo longo</div></div>
+                ) : post.mediaType === 'video' ? (
                   <video
                     src={post.mediaUrl}
                     muted

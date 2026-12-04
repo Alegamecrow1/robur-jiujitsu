@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AthleteProfile, FeedPost, PostFilterStyle, PostReactions } from '../types/robur';
 import { isAthleteAdmin } from '../utils/socialLogic';
+import {getYouTubeVideoId,youtubeEmbedUrl,canonicalYouTubeUrl} from '../utils/youtubeVideo';
 import { BjjBeltVisual } from './BjjBeltVisual';
 import { AthleteAvatar } from './AthleteAvatar';
 import {
@@ -107,6 +108,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
   const caption=captionLong&&!showCaption?post.caption.slice(0,150).trimEnd()+'…':post.caption;
   const mediaRatio=(w:number,h:number)=>{if(w>0&&h>0)setAspect(Math.max(.8,Math.min(1.91,w/h)))};
   const video=post.mediaType==='video';
+  const youtubeId=video?getYouTubeVideoId(post.mediaUrl):null;
   const action='robur-feed-action flex items-center justify-center rounded-full text-white hover:bg-white/5 min-h-[44px] min-w-[44px]';
   return <article className="robur-post robur-feed-post" data-testid={'post-card-'+post.id}>
     <header className="flex items-center justify-between gap-2 px-4 py-3">
@@ -131,11 +133,12 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
         </div>}
       </div>
     </header>
-    <div className="robur-feed-media relative bg-[#070a08] overflow-hidden select-none" style={{aspectRatio:aspect}} onDoubleClick={()=>{if(!video)doubleLike()}} onTouchEnd={()=>{if(video)return;const now=Date.now();if(now-lastTap.current<280){doubleLike();lastTap.current=0}else lastTap.current=now}}>
-      {mediaError||!post.mediaUrl?<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-neutral-500"><ImageOff size={30}/><p className="text-xs">Mídia indisponível</p></div>:video?<video src={post.mediaUrl} controls playsInline preload="metadata" onLoadedMetadata={e=>mediaRatio(e.currentTarget.videoWidth,e.currentTarget.videoHeight)} onError={()=>setMediaError(true)} className={'w-full h-full object-contain '+getFilterCssClass(post.filterStyle)}/>:<img src={post.mediaUrl} alt={'Publicação de '+post.athleteName} loading="lazy" decoding="async" onLoad={e=>mediaRatio(e.currentTarget.naturalWidth,e.currentTarget.naturalHeight)} onError={()=>setMediaError(true)} className={'w-full h-full object-contain '+getFilterCssClass(post.filterStyle)}/>}
+    <div className="robur-feed-media relative bg-[#070a08] overflow-hidden select-none" style={{aspectRatio:youtubeId?16/9:aspect}} onDoubleClick={()=>{if(!video)doubleLike()}} onTouchEnd={()=>{if(video)return;const now=Date.now();if(now-lastTap.current<280){doubleLike();lastTap.current=0}else lastTap.current=now}}>
+      {mediaError||!post.mediaUrl?<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-neutral-500"><ImageOff size={30}/><p className="text-xs">Mídia indisponível</p></div>:youtubeId?<iframe src={youtubeEmbedUrl(youtubeId)} title={'Vídeo de '+post.athleteName} loading="lazy" className="w-full h-full border-0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>:video?<video src={post.mediaUrl} controls playsInline preload="metadata" onLoadedMetadata={e=>mediaRatio(e.currentTarget.videoWidth,e.currentTarget.videoHeight)} onError={()=>setMediaError(true)} className={'w-full h-full object-contain '+getFilterCssClass(post.filterStyle)}/>:<img src={post.mediaUrl} alt={'Publicação de '+post.athleteName} loading="lazy" decoding="async" onLoad={e=>mediaRatio(e.currentTarget.naturalWidth,e.currentTarget.naturalHeight)} onError={()=>setMediaError(true)} className={'w-full h-full object-contain '+getFilterCssClass(post.filterStyle)}/>}
       {heartBurst&&<div className="absolute inset-0 pointer-events-none grid place-items-center"><Heart className="robur-feed-heart h-20 w-20 fill-white text-white drop-shadow-lg"/></div>}
       {floatingEmoji&&<div className="absolute inset-0 grid place-items-center pointer-events-none text-6xl motion-safe:animate-bounce">{floatingEmoji}</div>}
     </div>
+    {youtubeId&&<a href={canonicalYouTubeUrl(youtubeId)} target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-xs font-semibold text-emerald-300">Abrir no YouTube ↗</a>}
     <div className="px-4 pb-3">
       <div className="flex items-center justify-between pt-1">
         <div className="flex items-center gap-1 -ml-2">

@@ -685,7 +685,7 @@ export default function App() {
     if(auth.currentUser?.uid!==user.uid)return;
     setPosts(prev=>[saved,...prev.filter(p=>p.id!==saved.id)]);
 
-    if (input.alsoShareToStory) {
+    if (input.alsoShareToStory && saved.mediaUrl.startsWith('data:')) {
       const newStory: StoryItem = {
         id: `story-${id}`,
         athleteId: currentAthlete.id,

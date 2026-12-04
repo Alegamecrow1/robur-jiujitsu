@@ -1162,3 +1162,15 @@ test('reopening a Saturday does not activate unrelated weekday classes', async (
   assert.deepEqual(filterSessionsForDate([...INITIAL_TRAINING_SCHEDULE,extra],unit,sat,overrides,'Turma Adulta').map(s=>s.id),['test-saturday']);
   assert.equal(filterSessionsForDate(INITIAL_TRAINING_SCHEDULE,unit,'2026-12-04',{},'Turma Adulta')[0]?.id,'sched-br-adulto-combate');
 });
+
+
+test('YouTube publication links are canonicalized and restricted to YouTube hosts',async()=>{
+ const {getYouTubeVideoId,canonicalYouTubeUrl,youtubeEmbedUrl}=await import('./youtubeVideo');
+ const id='abcdefghijk';
+ assert.equal(getYouTubeVideoId('https://youtu.be/'+id+'?si=abc'),id);
+ assert.equal(getYouTubeVideoId(canonicalYouTubeUrl(id)),id);
+ assert.equal(getYouTubeVideoId(youtubeEmbedUrl(id)),id);
+ assert.equal(getYouTubeVideoId('https://youtube.com.evil.test/watch?v='+id),null);
+ assert.equal(getYouTubeVideoId('https://evil.test/'+id),null);
+ assert.equal(getYouTubeVideoId('javascript:alert(1)'),null);
+});

@@ -3,6 +3,7 @@ import { AcademyUnit, AthleteProfile, PostFilterStyle } from '../types/robur';
 import { BjjBeltVisual } from './BjjBeltVisual';
 import { AthleteAvatar } from './AthleteAvatar';
 import { getFilterCssClass } from './FeedPostCard';
+import {getYouTubeVideoId,canonicalYouTubeUrl} from '../utils/youtubeVideo';
 import { Camera, Send, Sparkles, Type, Upload, X } from 'lucide-react';
 
 interface CreatePostModalProps {
@@ -146,7 +147,9 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
   onClose,
   onCreatePost,
 }) => {
-  const [sourceMode, setSourceMode] = useState<'upload' | 'card'>('upload');
+  const [sourceMode, setSourceMode] = useState<'upload' | 'card' | 'youtube'>('upload');
+  const [youtubeLink,setYoutubeLink]=useState('');
+  const youtubeId=getYouTubeVideoId(youtubeLink);
   const [uploadedMediaUrl, setUploadedMediaUrl] = useState<string>('');
   const [customUploadName, setCustomUploadName] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<'photo' | 'video'>('photo');
@@ -196,7 +199,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
   };
 
   const activeMediaUrl =
-    sourceMode === 'upload' ? uploadedMediaUrl : generatedCardUrl;
+    sourceMode === 'youtube' ? (youtubeId?canonicalYouTubeUrl(youtubeId):'') : sourceMode === 'upload' ? uploadedMediaUrl : generatedCardUrl;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -207,6 +210,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
       );
       return;
     }
+    if(sourceMode==='youtube'&&!youtubeId){setValidationError('Cole um link válido de um vídeo do YouTube.');return;}
     if (!caption.trim()) {
       setValidationError('Escreva uma legenda sobre o seu treino antes de publicar.');
       return;
@@ -216,11 +220,11 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
     try{await onCreatePost({
       caption: caption.trim(),
       mediaUrl: activeMediaUrl,
-      mediaType: sourceMode === 'card' ? 'photo' : mediaType,
+      mediaType: sourceMode === 'youtube' ? 'video' : sourceMode === 'card' ? 'photo' : mediaType,
       filterStyle,
       location,
       techniqueTag: techniqueTag.trim() || undefined,
-      alsoShareToStory,
+      alsoShareToStory:sourceMode!=='youtube'&&alsoShareToStory,
     });}catch(err){const code=typeof err==='object'&&err!==null&&'code' in err?String(err.code):'';setValidationError(code.includes('permission-denied')||code.includes('unauthorized')?'O Firebase recusou o envio. Confira as regras publicadas do Firestore. Sua publicação não foi confirmada.':code.includes('quota')?'Limite de armazenamento atingido. A publicação não foi confirmada.':err instanceof Error?err.message:'Não foi possível publicar. Tente novamente.');}finally{publishingRef.current=false;setPublishing(false);}
   };
 
@@ -280,7 +284,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
           </div>
 
           {/* Mode Switcher: Real Device Upload vs Instagram Story/Post Typography Card */}
-          <div className="grid grid-cols-2 gap-2 bg-[#0B0B0B] p-1 rounded-md border border-white/15">
+          <div className="grid grid-cols-3 gap-2 bg-[#0B0B0B] p-1 rounded-md border border-white/15">
             <button
               type="button"
               onClick={() => {
@@ -294,7 +298,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
               }`}
             >
               <Camera className="h-3.5 w-3.5" />
-              <span>Carregar Foto / Vídeo Real</span>
+              <span>Galeria</span>
             </button>
 
             <button
@@ -311,8 +315,9 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
               }`}
             >
               <Type className="h-3.5 w-3.5" />
-              <span>Criar Card Visual de Treino</span>
+              <span>Card</span>
             </button>
+            <button type="button" disabled={publishing} onClick={()=>{setSourceMode('youtube');setValidationError('');setAlsoShareToStory(false)}} className={'min-h-[40px] rounded text-xs font-semibold '+(sourceMode==='youtube'?'bg-[#238852] text-white':'text-neutral-300 hover:text-white')}>▶ Vídeo longo</button>
           </div>
 
           {validationError && (
@@ -326,7 +331,17 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <fieldset disabled={publishing} className="space-y-4 min-w-0 disabled:opacity-70">
-            {sourceMode === 'upload' ? (
+            {sourceMode === 'youtube' ? (
+              <div className="rounded-xl border border-emerald-600/50 bg-[#101b14] p-4 space-y-3">
+                <h3 className="font-bold text-white">Publicar vídeo longo</h3>
+                <p className="text-xs text-neutral-300">Envie o vídeo ao YouTube como público ou não listado e permita a incorporação. Depois cole o link aqui. Ideal para aulas e campeonatos de até 5 horas (sujeito aos limites do YouTube).</p>
+                <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg bg-[#238852] px-4 py-2 text-sm font-bold text-white">Enviar vídeo no YouTube ↗</a>
+                <label htmlFor="youtube-post-url" className="block text-xs font-semibold text-white">Link do vídeo</label>
+                <input id="youtube-post-url" type="url" placeholder="https://youtu.be/..." maxLength={2048} value={youtubeLink} onChange={e=>{setYoutubeLink(e.target.value);setValidationError('')}} className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-3 text-sm text-white"/>
+                {youtubeId&&<div className="text-xs text-emerald-300">Link válido. A reprodução depende da disponibilidade do vídeo no YouTube.</div>}
+                <p className="text-[11px] text-neutral-400">Vídeos não listados podem ser vistos por qualquer pessoa com o link. A publicação ficará na sua conta Robur, mas o arquivo ficará no YouTube.</p>
+              </div>
+            ) : sourceMode === 'upload' ? (
               <div className="space-y-3">
                 {uploadedMediaUrl ? (
                   <div className="relative aspect-[4/3] w-full rounded-md overflow-hidden border border-[#238852] bg-[#0B0B0B]">
@@ -558,7 +573,8 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
             <label className="flex items-center gap-2 text-xs text-neutral-300 cursor-pointer select-none">
               <input
                 type="checkbox"
-                checked={alsoShareToStory}
+                disabled={sourceMode==='youtube'}
+                checked={sourceMode!=='youtube'&&alsoShareToStory}
                 onChange={(e) => setAlsoShareToStory(e.target.checked)}
                 className="h-4 w-4 rounded border-white/25 bg-[#0B0B0B] accent-[#238852]"
               />
