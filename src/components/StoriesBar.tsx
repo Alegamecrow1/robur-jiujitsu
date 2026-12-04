@@ -611,7 +611,7 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
       </div>}
 
       {/* Horizontal Instagram Stories Tray (Grouped by Athlete!) */}
-      <div className="flex items-center gap-4 overflow-x-auto no-scrollbar pb-1 pt-0.5">
+      <div className="robur-story-tray flex items-start gap-4 overflow-x-auto no-scrollbar pb-2 pt-2">
         {/* "Teu Story" Ring: Opens Viewer if user has stories, with '+' badge to add more */}
         <div className="flex flex-col items-center gap-1.5 shrink-0">
           <div className="relative">
@@ -681,7 +681,7 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
             }}
             className="text-xs font-semibold text-white hover:text-[#238852] max-w-[82px] truncate cursor-pointer"
           >
-            Teu Story
+            Seu story
           </button>
         </div>
 

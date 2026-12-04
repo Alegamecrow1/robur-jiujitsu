@@ -1335,7 +1335,7 @@ export default function App() {
         {/* Center Main Content Area */}
         <main className={`robur-main ${activeTab === 'feed' ? 'lg:col-span-9 robur-feed-main' : 'lg:col-span-6'} space-y-6`}>
           {activeTab === 'feed' && (
-            <div className="robur-feed-stream mx-auto w-full max-w-[560px] space-y-4">
+            <div className="robur-feed-stream mx-auto w-full max-w-[540px] space-y-4">
               {/* 24h Stories & Status no Tatame Bar */}
               <StoriesBar
                 compactFeed

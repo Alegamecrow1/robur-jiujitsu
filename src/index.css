@@ -232,3 +232,17 @@ body{background:var(--robur-bg);color:var(--robur-text);font-family:'Plus Jakart
 .robur-feed-stream .robur-stories{background:transparent}
 @media(min-width:1024px){.robur-feed-main{padding-inline:16px}}
 @media(max-width:480px){.robur-feed-workspace{padding-inline:0!important;gap:0!important}.robur-feed-stream .robur-stories{padding-inline:12px}.robur-feed-stream .robur-post{border-radius:0!important;border-inline:0}.robur-feed-stream>div:not(.robur-stories){min-width:0}.robur-feed-stream{padding-bottom:6px}}
+
+/* Polished social feed, scoped to the feed and publication card. */
+.robur-feed-stream .robur-feed-post{background:#101411!important;border:1px solid #29332c!important;border-radius:17px!important;box-shadow:none!important;overflow:visible}
+.robur-feed-post .robur-feed-media{width:100%;transition:aspect-ratio .15s ease-out}
+.robur-feed-post .robur-feed-action{transition:background .15s,color .15s,transform .15s;flex-shrink:0}
+.robur-feed-post .robur-feed-action:active{transform:scale(.90)}
+.robur-feed-post .robur-feed-heart{animation:robur-feed-heart .65s ease-out both}
+@keyframes robur-feed-heart{0%{opacity:0;transform:scale(.45)}30%{opacity:1;transform:scale(1.15)}65%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.9)}}
+.robur-feed-stream .robur-stories{padding:10px 10px 14px;border-bottom:1px solid #29332c}
+.robur-story-tray{scroll-snap-type:x proximity;scroll-padding-inline:8px}
+.robur-story-tray>div,.robur-story-tray>button{scroll-snap-align:start}
+.robur-feed-post input:focus{outline:none!important}
+@media(max-width:480px){.robur-feed-stream .robur-feed-post{border-radius:0!important;border-inline:0!important;border-top:0!important;background:transparent!important}.robur-feed-stream{max-width:100%!important}.robur-feed-stream .robur-stories{padding-inline:14px}}
+@media(prefers-reduced-motion:reduce){.robur-feed-post .robur-feed-heart{animation:none}.robur-feed-post .robur-feed-media,.robur-feed-post button{transition:none}}

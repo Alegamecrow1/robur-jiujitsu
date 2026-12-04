@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AthleteProfile, FeedPost, PostFilterStyle, PostReactions } from '../types/robur';
 import { isAthleteAdmin } from '../utils/socialLogic';
 import { BjjBeltVisual } from './BjjBeltVisual';
@@ -10,6 +10,10 @@ import {
   MessageCircle,
   Send,
   Trash2,
+  MoreHorizontal,
+  Smile,
+  ChevronDown,
+  ImageOff,
 } from 'lucide-react';
 
 interface FeedPostCardProps {
@@ -46,470 +50,121 @@ export function getFilterCssClass(filter?: PostFilterStyle): string {
 }
 
 export const FeedPostCard: React.FC<FeedPostCardProps> = ({
-  post,
-  currentAthlete,
-  onToggleLike,
-  onToggleSave,
-  onAddComment,
-  onReactToPost,
-  onDeletePost,
-  onMessageAuthor,
-  onInspectAthlete,
+  post, currentAthlete, onToggleLike, onToggleSave, onAddComment,
+  onReactToPost, onDeletePost, onMessageAuthor, onInspectAthlete,
 }) => {
-  const [commentText, setCommentText] = useState('');
-  const [showAllComments, setShowAllComments] = useState(true);
-  const [showHeartBurst, setShowHeartBurst] = useState(false);
-  const [isHeartPulsing, setIsHeartPulsing] = useState(false);
-  const [floatingEmoji, setFloatingEmoji] = useState<string | null>(null);
-  const commentInputRef = useRef<HTMLInputElement | null>(null);
-  const pulseTimeoutRef = useRef<number | null>(null);
-
-  const triggerHeartbeatAnimation = () => {
-    if (pulseTimeoutRef.current) {
-      window.clearTimeout(pulseTimeoutRef.current);
-    }
-    setIsHeartPulsing(false);
-    window.requestAnimationFrame(() => {
-      setIsHeartPulsing(true);
-      pulseTimeoutRef.current = window.setTimeout(() => {
-        setIsHeartPulsing(false);
-      }, 700);
-    });
-  };
-
-  const handleLikeButtonClick = () => {
-    const willBeLiked = !post.isLiked;
+  const [commentText,setCommentText]=useState('');
+  const [showAllComments,setShowAllComments]=useState(false);
+  const [showCaption,setShowCaption]=useState(false);
+  const [menu,setMenu]=useState(false);
+  const [reactionMenu,setReactionMenu]=useState(false);
+  const [heartBurst,setHeartBurst]=useState(false);
+  const [floatingEmoji,setFloatingEmoji]=useState<string|null>(null);
+  const [mediaError,setMediaError]=useState(false);
+  const [aspect,setAspect]=useState(1);
+  const [confirmDelete,setConfirmDelete]=useState(false);
+  const inputRef=useRef<HTMLInputElement>(null);
+  const menuRef=useRef<HTMLDivElement>(null);
+  const reactionRef=useRef<HTMLDivElement>(null);
+  const burstTimer=useRef<number|undefined>(undefined);
+  const emojiTimer=useRef<number|undefined>(undefined);
+  const lastTap=useRef(0);
+  useEffect(()=>{setMediaError(false);setAspect(1)},[post.mediaUrl]);
+  useEffect(()=>{
+    const close=(e:PointerEvent)=>{
+      if(!menuRef.current?.contains(e.target as Node)){setMenu(false);setConfirmDelete(false);}
+      if(!reactionRef.current?.contains(e.target as Node))setReactionMenu(false);
+    };
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMenu(false);setConfirmDelete(false);setReactionMenu(false)}};
+    document.addEventListener('pointerdown',close);
+    document.addEventListener('keydown',escape);
+    return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape)};
+  },[]);
+  useEffect(()=>()=>{window.clearTimeout(burstTimer.current);window.clearTimeout(emojiTimer.current)},[]);
+  const own=post.athleteId===currentAthlete.id;
+  const canDelete=(own||isAthleteAdmin(currentAthlete))&&!!onDeletePost;
+  const reactions=post.reactions||{oss:0,fire:0,strength:0,trophy:0};
+  const reactionOptions=[{key:'oss',emoji:'🥋',label:'Oss'},{key:'fire',emoji:'🔥',label:'Fogo'},{key:'strength',emoji:'💪',label:'Força'},{key:'trophy',emoji:'🏆',label:'Campeão'}] as const;
+  const activeReactions=reactionOptions.filter(r=>(reactions[r.key]||0)>0);
+  const handleLike=()=>{
     onToggleLike(post.id);
-    if (willBeLiked) {
-      triggerHeartbeatAnimation();
-    } else {
-      setIsHeartPulsing(false);
-    }
+    if(!post.isLiked){setHeartBurst(true);window.clearTimeout(burstTimer.current);burstTimer.current=window.setTimeout(()=>setHeartBurst(false),650)}
   };
-
-  const handleDoubleTapLike = () => {
-    if (!post.isLiked) {
-      onToggleLike(post.id);
-    }
-    triggerHeartbeatAnimation();
-    setShowHeartBurst(true);
-    window.setTimeout(() => setShowHeartBurst(false), 750);
+  const doubleLike=()=>{
+    if(!post.isLiked)onToggleLike(post.id);
+    setHeartBurst(true);window.clearTimeout(burstTimer.current);burstTimer.current=window.setTimeout(()=>setHeartBurst(false),650);
   };
-
-  const handleQuickReaction = (key: keyof PostReactions, emoji: string) => {
-    onReactToPost?.(post.id, key);
-    setFloatingEmoji(emoji);
-    window.setTimeout(() => setFloatingEmoji(null), 650);
+  const react=(key:keyof PostReactions,emoji:string)=>{
+    onReactToPost?.(post.id,key);setReactionMenu(false);
+    setFloatingEmoji(emoji);window.clearTimeout(emojiTimer.current);emojiTimer.current=window.setTimeout(()=>setFloatingEmoji(null),650);
   };
-
-  const handleCommentSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!commentText.trim()) return;
-    onAddComment(post.id, commentText);
-    setCommentText('');
-    setShowAllComments(true);
+  const submit=(e:React.FormEvent)=>{
+    e.preventDefault();if(!commentText.trim())return;
+    onAddComment(post.id,commentText.trim());setCommentText('');setShowAllComments(true);
   };
-
-  const reactions = post.reactions || {
-    oss: 0,
-    fire: 0,
-    strength: 0,
-    trophy: 0,
-  };
-
-  const isOwnPost = post.athleteId === currentAthlete.id;
-  const canDeletePost = isOwnPost || isAthleteAdmin(currentAthlete);
-  const likedHandles = post.likedByHandles || [];
-  const primaryLiker =
-    likedHandles[0] || (post.isLiked ? currentAthlete.handle : null);
-
-  return (
-    <article
-      className="robur-post rounded-lg bg-[#141414] border border-white/15 overflow-hidden shadow-lg transition-colors hover:border-white/25"
-      data-testid={`post-card-${post.id}`}
-    >
-      {/* INSTAGRAM POST HEADER: Real Avatar/Monogram, @handle + Belt Tag, Location */}
-      <div className="flex items-center justify-between gap-3 px-3.5 py-3 border-b border-white/10">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => onInspectAthlete?.(post.athleteId)}
-            aria-label={`Ver perfil de ${post.athleteName}`}
-            className="cursor-pointer transition-transform hover:scale-105"
-          >
-            <AthleteAvatar
-              src={post.athleteAvatar}
-              name={post.athleteName}
-              size="sm"
-              isOnline={true}
-            />
-          </button>
-
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <button
-                type="button"
-                onClick={() => onInspectAthlete?.(post.athleteId)}
-                className="text-xs sm:text-sm font-bold text-white hover:text-[#238852] transition-colors truncate cursor-pointer"
-              >
-                {post.athleteHandle}
-              </button>
-              <span className="text-xs text-neutral-400 hidden sm:inline">
-                ({post.athleteName})
-              </span>
-              <BjjBeltVisual
-                belt={post.athleteBelt}
-                stripes={post.athleteStripes}
-                size="xs"
-                showTextLabel={true}
-              />
-            </div>
-
-            <div className="flex items-center gap-1 text-[11px] text-neutral-300 mt-0.5">
-              <MapPin className="h-3 w-3 text-[#238852] shrink-0" />
-              <span className="truncate">{post.location}</span>
-            </div>
+  const inspect=()=>onInspectAthlete?.(post.athleteId);
+  const captionLong=post.caption.length>150;
+  const caption=captionLong&&!showCaption?post.caption.slice(0,150).trimEnd()+'…':post.caption;
+  const mediaRatio=(w:number,h:number)=>{if(w>0&&h>0)setAspect(Math.max(.8,Math.min(1.91,w/h)))};
+  const video=post.mediaType==='video';
+  const action='robur-feed-action flex items-center justify-center rounded-full text-white hover:bg-white/5 min-h-[44px] min-w-[44px]';
+  return <article className="robur-post robur-feed-post" data-testid={'post-card-'+post.id}>
+    <header className="flex items-center justify-between gap-2 px-4 py-3">
+      <div className="flex items-center gap-3 min-w-0">
+        <button type="button" onClick={inspect} aria-label={'Ver perfil de '+post.athleteName} className="shrink-0 rounded-full">
+          <AthleteAvatar src={post.athleteAvatar} name={post.athleteName} size="sm" isOnline={false}/>
+        </button>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button type="button" onClick={inspect} className="max-w-full break-all text-sm font-extrabold text-white hover:text-emerald-300">{post.athleteHandle}</button>
+            <BjjBeltVisual belt={post.athleteBelt} stripes={post.athleteStripes} size="xs" showTextLabel={false}/>
           </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {canDeletePost && onDeletePost && (
-            <button
-              type="button"
-              onClick={() => onDeletePost(post.id)}
-              aria-label="Eliminar publicação"
-              title={
-                isOwnPost
-                  ? 'Eliminar a tua publicação'
-                  : 'Eliminar publicação (ADM)'
-              }
-              className="p-2 rounded-full text-neutral-400 hover:text-red-400 hover:bg-white/5 transition-colors cursor-pointer"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
+          <p className="mt-1 text-[11px] text-neutral-400 flex gap-1 items-center"><MapPin className="h-3 w-3 shrink-0 text-emerald-400"/><span className="truncate">{post.location}</span></p>
         </div>
       </div>
-
-      {/* INSTAGRAM MEDIA VIEWPORT (Double-Tap to Like + Filter Support) */}
-      <div
-        onDoubleClick={handleDoubleTapLike}
-        className="robur-post-media relative aspect-[4/3] w-full bg-[#0B0B0B] overflow-hidden select-none cursor-pointer"
-      >
-        {post.mediaType === 'video' && post.mediaUrl.startsWith('data:video') ? (
-          <video
-            src={post.mediaUrl}
-            controls
-            className={`h-full w-full object-cover ${getFilterCssClass(
-              post.filterStyle
-            )}`}
-          />
-        ) : (
-          <img
-            src={post.mediaUrl}
-            alt={`Publicação de ${post.athleteName} na ${post.location}`}
-            className={`h-full w-full object-cover transition-transform duration-500 ${getFilterCssClass(
-              post.filterStyle
-            )}`}
-          />
-        )}
-
-        {/* Double-Tap Heart Burst Overlay (Instagram Style) */}
-        {showHeartBurst && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
-            <div className="rounded-full bg-[#0B0B0B]/85 border-2 border-[#238852] p-5 shadow-2xl">
-              <Heart className="h-14 w-14 robur-heart-pulse fill-[#238852] text-[#238852]" />
-            </div>
-          </div>
-        )}
-
-        {/* Floating Quick Emoji Reaction Burst */}
-        {floatingEmoji && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="text-5xl animate-bounce drop-shadow-2xl">
-              {floatingEmoji}
-            </div>
-          </div>
-        )}
-
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-
-        {post.techniqueTag && (
-          <div className="pointer-events-none absolute bottom-3 left-3.5 rounded bg-black/75 border border-white/15 px-2.5 py-1 text-[11px] font-medium text-neutral-200 backdrop-blur-xs">
-            <span className="text-[#238852] font-bold">🥋</span>{' '}
-            <span>{post.techniqueTag}</span>
-          </div>
-        )}
+      <div ref={menuRef} className="relative shrink-0">
+        <button type="button" aria-label="Opções da publicação" aria-expanded={menu} onClick={()=>{setMenu(v=>!v);setConfirmDelete(false)}} className={action}><MoreHorizontal size={23}/></button>
+        {menu&&<div className="absolute right-0 top-full z-20 min-w-[190px] rounded-xl border border-white/15 bg-[#19221c] shadow-xl p-1.5 text-sm">
+          <button type="button" onClick={()=>{onToggleSave(post.id);setMenu(false)}} className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-white/5 text-left"><Bookmark size={16}/>{post.isSaved?'Remover dos salvos':'Salvar publicação'}</button>
+          {onInspectAthlete&&<button type="button" onClick={()=>{inspect();setMenu(false)}} className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-white/5">Ver perfil</button>}
+          {canDelete&&(!confirmDelete?<button type="button" onClick={()=>setConfirmDelete(true)} className="w-full text-left px-3 py-2.5 rounded-lg text-red-300 hover:bg-red-900/20 flex gap-2 items-center"><Trash2 size={16}/> Excluir publicação</button>:<div className="border-t border-white/10 p-2 space-y-2"><p className="text-xs text-neutral-300">Excluir esta publicação?</p><button type="button" onClick={()=>{onDeletePost?.(post.id);setMenu(false)}} className="w-full rounded-lg bg-red-800 py-2 font-bold">Confirmar exclusão</button><button type="button" onClick={()=>setConfirmDelete(false)} className="w-full py-2 text-xs">Cancelar</button></div>)}
+        </div>}
       </div>
-
-      {/* INSTAGRAM ACTION BAR & ADDICTIVE QUICK REACTIONS */}
-      <div className="px-3.5 pt-3 pb-3.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={handleLikeButtonClick}
-              data-testid={`like-btn-${post.id}`}
-              aria-label={
-                post.isLiked
-                  ? `Remover gosto da publicação de ${post.athleteName}`
-                  : `Gostar da publicação de ${post.athleteName}`
-              }
-              className={`relative min-h-[36px] inline-flex items-center justify-center transition-colors duration-300 cursor-pointer ${
-                isHeartPulsing
-                  ? 'text-rose-500'
-                  : post.isLiked
-                  ? 'text-[#238852]'
-                  : 'text-white hover:text-neutral-300'
-              }`}
-            >
-              {isHeartPulsing && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-full bg-rose-500/25 animate-ping"
-                />
-              )}
-              <Heart
-                className={`h-6 w-6 transition-colors duration-300 ${
-                  isHeartPulsing
-                    ? 'robur-heart-pulse fill-rose-500 text-rose-500'
-                    : post.isLiked
-                    ? 'fill-[#238852] text-[#238852] drop-shadow-[0_0_8px_rgba(35,136,82,0.7)]'
-                    : ''
-                }`}
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowAllComments(true);
-                commentInputRef.current?.focus();
-              }}
-              aria-label={`Comentar na publicação (${post.comments.length})`}
-              className="min-h-[36px] inline-flex items-center justify-center text-white hover:text-neutral-300 transition-colors cursor-pointer"
-            >
-              <MessageCircle className="h-6 w-6" />
-            </button>
-
-            {onMessageAuthor && !isOwnPost && (
-              <button
-                type="button"
-                onClick={() => onMessageAuthor(post.athleteId)}
-                aria-label={`Enviar mensagem no Direct para ${post.athleteName}`}
-                className="min-h-[36px] inline-flex items-center justify-center text-white hover:text-[#238852] transition-colors cursor-pointer"
-              >
-                <Send className="h-5.5 w-5.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Addictive 1-Tap Tatame Emoji Reaction Pills */}
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => handleQuickReaction('oss', '🥋')}
-              className="inline-flex items-center gap-1 rounded-full bg-[#0B0B0B] hover:bg-[#238852]/25 border border-white/10 px-2.5 py-1 text-xs font-semibold text-white transition-transform active:scale-110 cursor-pointer"
-              title="Reagir com Oss!"
-            >
-              <span>🥋</span>
-              {reactions.oss > 0 && (
-                <span className="text-[11px] text-[#238852] tabular-nums">
-                  {reactions.oss}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickReaction('fire', '🔥')}
-              className="inline-flex items-center gap-1 rounded-full bg-[#0B0B0B] hover:bg-[#238852]/25 border border-white/10 px-2.5 py-1 text-xs font-semibold text-white transition-transform active:scale-110 cursor-pointer"
-              title="Reagir com Fogo!"
-            >
-              <span>🔥</span>
-              {reactions.fire > 0 && (
-                <span className="text-[11px] text-[#238852] tabular-nums">
-                  {reactions.fire}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickReaction('strength', '💪')}
-              className="inline-flex items-center gap-1 rounded-full bg-[#0B0B0B] hover:bg-[#238852]/25 border border-white/10 px-2.5 py-1 text-xs font-semibold text-white transition-transform active:scale-110 cursor-pointer"
-              title="Reagir com Pressão!"
-            >
-              <span>💪</span>
-              {reactions.strength > 0 && (
-                <span className="text-[11px] text-[#238852] tabular-nums">
-                  {reactions.strength}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickReaction('trophy', '🏆')}
-              className="inline-flex items-center gap-1 rounded-full bg-[#0B0B0B] hover:bg-[#238852]/25 border border-white/10 px-2.5 py-1 text-xs font-semibold text-white transition-transform active:scale-110 cursor-pointer"
-              title="Reagir com Campeão!"
-            >
-              <span>🏆</span>
-              {reactions.trophy > 0 && (
-                <span className="text-[11px] text-[#238852] tabular-nums">
-                  {reactions.trophy}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onToggleSave(post.id)}
-              aria-label={
-                post.isSaved
-                  ? `Remover publicação guardada de ${post.athleteName}`
-                  : `Guardar publicação de ${post.athleteName}`
-              }
-              className={`min-h-[36px] ml-1 inline-flex items-center justify-center transition-colors cursor-pointer ${
-                post.isSaved ? 'text-[#238852]' : 'text-white hover:text-neutral-300'
-              }`}
-            >
-              <Bookmark
-                className={`h-6 w-6 ${
-                  post.isSaved ? 'fill-[#238852] text-[#238852]' : ''
-                }`}
-              />
-            </button>
-          </div>
+    </header>
+    <div className="robur-feed-media relative bg-[#070a08] overflow-hidden select-none" style={{aspectRatio:aspect}} onDoubleClick={()=>{if(!video)doubleLike()}} onTouchEnd={()=>{if(video)return;const now=Date.now();if(now-lastTap.current<280){doubleLike();lastTap.current=0}else lastTap.current=now}}>
+      {mediaError||!post.mediaUrl?<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-neutral-500"><ImageOff size={30}/><p className="text-xs">Mídia indisponível</p></div>:video?<video src={post.mediaUrl} controls playsInline preload="metadata" onLoadedMetadata={e=>mediaRatio(e.currentTarget.videoWidth,e.currentTarget.videoHeight)} onError={()=>setMediaError(true)} className={'w-full h-full object-contain '+getFilterCssClass(post.filterStyle)}/>:<img src={post.mediaUrl} alt={'Publicação de '+post.athleteName} loading="lazy" decoding="async" onLoad={e=>mediaRatio(e.currentTarget.naturalWidth,e.currentTarget.naturalHeight)} onError={()=>setMediaError(true)} className={'w-full h-full object-contain '+getFilterCssClass(post.filterStyle)}/>}
+      {heartBurst&&<div className="absolute inset-0 pointer-events-none grid place-items-center"><Heart className="robur-feed-heart h-20 w-20 fill-white text-white drop-shadow-lg"/></div>}
+      {floatingEmoji&&<div className="absolute inset-0 grid place-items-center pointer-events-none text-6xl motion-safe:animate-bounce">{floatingEmoji}</div>}
+    </div>
+    <div className="px-4 pb-3">
+      <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center gap-1 -ml-2">
+          <button type="button" onClick={handleLike} aria-pressed={post.isLiked} aria-label={post.isLiked?'Descurtir':'Curtir'} data-testid={'like-btn-'+post.id} className={action}><Heart size={25} strokeWidth={1.9} className={post.isLiked?'fill-[#49ba75] text-[#49ba75]':''}/></button>
+          <button type="button" onClick={()=>{setShowAllComments(true);inputRef.current?.focus()}} aria-label={'Comentar ('+post.comments.length+')'} className={action}><MessageCircle size={25} strokeWidth={1.9}/></button>
+          {onMessageAuthor&&!own&&<button type="button" onClick={()=>onMessageAuthor(post.athleteId)} aria-label="Enviar mensagem ao atleta" className={action}><Send size={23} strokeWidth={1.9}/></button>}
+          {onReactToPost&&<div className="relative" ref={reactionRef}><button type="button" onClick={()=>setReactionMenu(v=>!v)} aria-expanded={reactionMenu} aria-label="Reações do tatame" className={action}><Smile size={23} strokeWidth={1.9}/></button>
+            {reactionMenu&&<div className="absolute bottom-full left-0 mb-2 z-20 flex gap-1 bg-[#19221c] border border-white/15 rounded-full shadow-xl p-1">{reactionOptions.map(r=><button type="button" key={r.key} onClick={()=>react(r.key,r.emoji)} title={r.label} aria-label={r.label} className="h-10 w-10 rounded-full hover:bg-white/10 text-xl">{r.emoji}</button>)}</div>}
+          </div>}
         </div>
-
-        {/* REAL INSTAGRAM LIKES LINE (Only real registered users, no random handles) */}
-        <div className="text-xs text-neutral-200">
-          {post.likesCount > 0 && primaryLiker ? (
-            <>
-              Curtido por{' '}
-              <span className="font-bold text-white">@{primaryLiker}</span>
-              {post.likesCount > 1 && (
-                <>
-                  {' '}
-                  e{' '}
-                  <strong className="font-bold text-white tabular-nums">
-                    {post.likesCount - 1}{' '}
-                    {post.likesCount - 1 === 1 ? 'outra pessoa' : 'outras pessoas'}
-                  </strong>
-                </>
-              )}
-            </>
-          ) : (
-            <span className="text-neutral-400">
-              0 curtidas · Dê duplo toque na foto para curtir
-            </span>
-          )}
-        </div>
-
-        {/* INSTAGRAM INLINE CAPTION: bold handle + caption text */}
-        <div className="text-xs sm:text-sm text-neutral-200 leading-relaxed">
-          <button
-            type="button"
-            onClick={() => onInspectAthlete?.(post.athleteId)}
-            className="font-bold text-white hover:text-[#238852] mr-2 cursor-pointer"
-          >
-            {post.athleteHandle}
-          </button>
-          <span>{post.caption}</span>
-        </div>
-
-        {/* INSTAGRAM COMMENTS SECTION */}
-        {post.comments.length > 0 && (
-          <div className="space-y-1.5 pt-0.5">
-            <button
-              type="button"
-              onClick={() => setShowAllComments((prev) => !prev)}
-              className="text-xs text-neutral-400 hover:text-neutral-200 cursor-pointer"
-            >
-              {showAllComments
-                ? `Ocultar comentários (${post.comments.length})`
-                : `Ver todos os ${post.comments.length} comentários`}
-            </button>
-
-            {showAllComments && (
-              <div className="space-y-1.5 pt-1">
-                {post.comments.map((comment) => (
-                  <div
-                    key={comment.id}
-                    className="flex items-start justify-between gap-2 text-xs leading-relaxed"
-                  >
-                    <div className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => onInspectAthlete?.(comment.athleteId)}
-                        className="font-bold text-white hover:text-[#238852] mr-1.5 cursor-pointer"
-                      >
-                        {comment.athleteHandle}
-                      </button>
-                      <BjjBeltVisual
-                        belt={comment.athleteBelt}
-                        stripes={comment.athleteStripes}
-                        size="xs"
-                        showTextLabel={false}
-                        className="mr-1.5"
-                      />
-                      <span className="text-neutral-200">{comment.text}</span>
-                    </div>
-                    <span className="text-[10px] text-neutral-500 shrink-0">
-                      {comment.timestamp}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* INSTAGRAM TIMESTAMP */}
-        <p className="text-[10px] font-medium uppercase tracking-wider text-neutral-500 pt-0.5">
-          {post.timestamp}
-        </p>
-
-        {/* Quick One-Tap BJJ Comment Chips + Instagram Bottom Comment Bar */}
-        <div className="pt-2.5 border-t border-white/10 space-y-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {QUICK_COMMENT_CHIPS.map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={() => onAddComment(post.id, chip)}
-                className="px-2.5 py-1 rounded-full bg-[#0B0B0B] hover:bg-[#238852]/20 border border-white/10 text-[11px] font-medium text-neutral-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                + {chip}
-              </button>
-            ))}
-          </div>
-
-          <form
-            onSubmit={handleCommentSubmit}
-            className="flex items-center justify-between gap-2 pt-0.5"
-          >
-            <input
-              ref={commentInputRef}
-              type="text"
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              placeholder="Adicione um comentário..."
-              aria-label={`Comentar na publicação de ${post.athleteName}`}
-              className="flex-1 bg-transparent text-xs text-white placeholder:text-neutral-500 focus:outline-none py-1.5"
-            />
-            <button
-              type="submit"
-              disabled={!commentText.trim()}
-              className={`text-xs font-bold transition-colors cursor-pointer px-2 py-1 ${
-                commentText.trim()
-                  ? 'text-[#238852] hover:text-white'
-                  : 'text-[#238852]/40 cursor-not-allowed'
-              }`}
-            >
-              Publicar
-            </button>
-          </form>
-        </div>
+        <button type="button" onClick={()=>onToggleSave(post.id)} aria-pressed={post.isSaved} aria-label={post.isSaved?'Remover dos salvos':'Salvar publicação'} className={action}><Bookmark size={25} strokeWidth={1.9} className={post.isSaved?'fill-[#49ba75] text-[#49ba75]':''}/></button>
       </div>
-    </article>
-  );
+      <div className="flex flex-wrap items-center gap-3 py-1">
+        <p className="text-sm font-bold text-white tabular-nums">{post.likesCount} {post.likesCount===1?'curtida':'curtidas'}</p>
+        {activeReactions.length>0&&<div className="flex gap-2 text-xs text-neutral-400">{activeReactions.map(r=><button key={r.key} type="button" disabled={!onReactToPost} onClick={()=>react(r.key,r.emoji)} aria-label={'Reagir '+r.label} className="rounded-full px-1">{r.emoji} {reactions[r.key]}</button>)}</div>}
+      </div>
+      {post.caption&&<p className="mt-1 text-sm leading-[1.65] text-neutral-100 whitespace-pre-wrap break-words"><button type="button" onClick={inspect} className="font-extrabold text-white mr-2">{post.athleteHandle}</button>{caption}{captionLong&&<button type="button" onClick={()=>setShowCaption(v=>!v)} className="ml-1 text-neutral-400 text-xs font-semibold">{showCaption?'ver menos':'mais'}</button>}</p>}
+      {post.techniqueTag&&<p className="mt-2 text-xs font-semibold text-emerald-400">#{post.techniqueTag}</p>}
+      {post.comments.length>0&&<div className="mt-2 space-y-2">
+        <button type="button" onClick={()=>setShowAllComments(v=>!v)} aria-expanded={showAllComments} className="text-sm text-neutral-400 hover:text-white flex items-center gap-1">{showAllComments?'Ocultar comentários':post.comments.length===1?'Ver 1 comentário':'Ver todos os '+post.comments.length+' comentários'}<ChevronDown size={13} className={showAllComments?'rotate-180':''}/></button>
+        {showAllComments&&<div className="space-y-2 max-h-72 overflow-y-auto">{post.comments.map(c=><div key={c.id} className="flex items-start justify-between gap-2 text-sm"><div className="min-w-0 break-words"><button type="button" onClick={()=>onInspectAthlete?.(c.athleteId)} className="font-bold text-white mr-1.5">{c.athleteHandle}</button><span className="text-neutral-200">{c.text}</span></div><span className="text-[10px] text-neutral-500 shrink-0">{c.timestamp}</span></div>)}</div>}
+      </div>}
+      <p className="text-[11px] text-neutral-500 mt-3">{post.timestamp}</p>
+      <form onSubmit={submit} className="mt-3 flex items-center gap-2 border-t border-white/10 pt-3">
+        <AthleteAvatar src={currentAthlete.avatar} name={currentAthlete.name} sizeClass="h-7 w-7" isOnline={false}/>
+        <input ref={inputRef} type="text" value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="Adicione um comentário…" aria-label="Escrever comentário" className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-neutral-500 py-2 outline-none"/>
+        <button type="submit" disabled={!commentText.trim()} className="text-xs font-bold text-emerald-400 disabled:opacity-40 py-2 px-1">Publicar</button>
+      </form>
+      {showAllComments&&<div className="flex gap-1.5 overflow-x-auto no-scrollbar mt-2">{QUICK_COMMENT_CHIPS.map(chip=><button key={chip} type="button" onClick={()=>{onAddComment(post.id,chip);setShowAllComments(true)}} className="whitespace-nowrap rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-neutral-300 hover:bg-white/5">{chip}</button>)}</div>}
+    </div>
+  </article>;
 };
