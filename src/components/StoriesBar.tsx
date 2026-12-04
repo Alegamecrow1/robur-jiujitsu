@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 
 interface StoriesBarProps {
+  compactFeed?: boolean;
   stories: StoryItem[];
   currentAthlete: AthleteProfile;
   onUpdateMatStatus: (newStatus: string) => void;
@@ -185,6 +186,7 @@ export function generateVerticalStoryCardDataUrl(opts: {
 }
 
 export const StoriesBar: React.FC<StoriesBarProps> = ({
+  compactFeed = false,
   stories,
   currentAthlete,
   onUpdateMatStatus,
@@ -503,10 +505,10 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
   return (
     <section
       aria-label="Stories 24h estilo Instagram e Status no Tatame"
-      className="rounded-lg bg-[#141414] border border-white/15 p-4 space-y-4"
+      className={compactFeed ? "robur-stories border-b border-white/10 py-3 px-2" : "rounded-lg bg-[#141414] border border-white/15 p-4 space-y-4"}
     >
       {/* Top Row: Quick "Status no Tatame" Selector + 1-Click Publish to 24h Story */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-white/10">
+      {!compactFeed && <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-white/10">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xs font-semibold uppercase tracking-wider text-[#238852] shrink-0">
             Teu Status:
@@ -606,7 +608,7 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
             )}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Horizontal Instagram Stories Tray (Grouped by Athlete!) */}
       <div className="flex items-center gap-4 overflow-x-auto no-scrollbar pb-1 pt-0.5">
@@ -727,7 +729,7 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
           );
         })}
 
-        {storyGroups.length === 0 && (
+        {!compactFeed && storyGroups.length === 0 && (
           <div className="flex items-center gap-3 pl-2 text-xs text-neutral-400">
             <span>
               Toque em <strong className="text-white">&ldquo;Teu Story +&rdquo;</strong>{' '}

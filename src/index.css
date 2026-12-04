@@ -224,3 +224,11 @@ body{background:var(--robur-bg);color:var(--robur-text);font-family:'Plus Jakart
 @media(max-width:1023px){.robur-topbar{height:64px!important}.robur-workspace{max-width:720px!important;padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}.robur-hero,.robur-hero-compact{max-width:720px!important}.robur-mobile-nav{height:calc(68px + env(safe-area-inset-bottom))!important;padding-bottom:env(safe-area-inset-bottom);background:#101713f5!important;border-color:#34443a!important}.robur-mobile-nav button{min-height:48px}.robur-auth-title{max-width:18ch}}
 @media(max-width:480px){.robur-workspace{padding-inline:12px!important;gap:16px!important}.robur-hero,.robur-hero-compact{padding-inline:12px!important}.robur-hero-card{border-radius:19px!important}.robur-post{border-radius:15px!important}.robur-topbar{gap:8px!important;padding-inline:12px!important}.robur-topbar button{min-height:36px}.robur-shell input,.robur-auth input,.robur-shell textarea,.robur-auth textarea{font-size:16px}.robur-main{row-gap:16px}.robur-auth-card{max-width:100%}}
 @media(prefers-reduced-motion:reduce){.robur-animate-opening-float,.robur-animate-opening-entrance,.robur-animate-ring-pulse,.robur-animate-ring-rotate,.robur-heart-pulse,.robur-btn-glow{animation:none!important;transition:none!important;transform:none!important}}
+
+/* A clean social feed: only the story tray and chronological publications. */
+.robur-feed-workspace{padding-top:10px!important;align-items:start}
+.robur-feed-main{width:100%;min-width:0}
+.robur-feed-stream .robur-post{box-shadow:none!important}
+.robur-feed-stream .robur-stories{background:transparent}
+@media(min-width:1024px){.robur-feed-main{padding-inline:16px}}
+@media(max-width:480px){.robur-feed-workspace{padding-inline:0!important;gap:0!important}.robur-feed-stream .robur-stories{padding-inline:12px}.robur-feed-stream .robur-post{border-radius:0!important;border-inline:0}.robur-feed-stream>div:not(.robur-stories){min-width:0}.robur-feed-stream{padding-bottom:6px}}

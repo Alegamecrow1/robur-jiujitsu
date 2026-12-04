@@ -1155,7 +1155,7 @@ export default function App() {
       </header>
 
       {/* SOCIAL NETWORK OPENING & OFFICIAL UNITS SHOWCASE */}
-      <RoburHeroOpening
+      {activeTab !== 'feed' && <RoburHeroOpening
         activeTab={activeTab}
         currentAthlete={currentAthlete}
         selectedUnitFilter={feedUnitFilter}
@@ -1166,10 +1166,10 @@ export default function App() {
         onOpenCreatePost={() => setIsCreateModalOpen(true)}
         onExploreCommunity={() => setActiveTab('academia')}
         onOpenBeltAnalyzer={() => setActiveTab('profile')}
-      />
+      />}
 
       {/* Main Responsive Multi-Column Container */}
-      <div className="robur-workspace mx-auto w-full max-w-7xl flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 px-4 py-6 pb-24 lg:pb-10">
+      <div className={`robur-workspace mx-auto w-full max-w-7xl flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 px-4 py-6 pb-24 lg:pb-10 ${activeTab === 'feed' ? 'robur-feed-workspace' : ''}`}>
         {/* Left Sidebar (Instagram Desktop Navigation & Official Robur Shield Card) */}
         <aside
           aria-label="Menu Lateral da Rede Social"
@@ -1177,7 +1177,7 @@ export default function App() {
         >
           <div className="sticky top-20 space-y-5">
             {/* Official Rectangular Shield Card */}
-            <div className="rounded-lg bg-[#141414] border border-white/25 p-1 shadow-lg">
+            {activeTab !== 'feed' && <div className="rounded-lg bg-[#141414] border border-white/25 p-1 shadow-lg">
               <div className="rounded-md border border-white/10 bg-[#141414] p-5 flex flex-col items-center text-center">
                 <RoburLogo
                   size="lg"
@@ -1189,7 +1189,7 @@ export default function App() {
                   <strong className="text-white">Robur Jiu Jitsu</strong>.
                 </p>
               </div>
-            </div>
+            </div>}
 
             {/* Sidebar Navigation Menu */}
             <div className="rounded-lg bg-[#141414] border border-white/15 p-3 space-y-1.5">
@@ -1290,7 +1290,7 @@ export default function App() {
             </div>
 
             {/* Active Logged-In Athlete Summary Mini Card */}
-            <div className="rounded-lg bg-[#141414] border border-white/15 p-4 space-y-3">
+            {activeTab !== 'feed' && <div className="rounded-lg bg-[#141414] border border-white/15 p-4 space-y-3">
               <div className="flex items-center gap-3">
                 <div className="relative shrink-0">
                   <div className="robur-avatar-online-glow rounded-full p-[1px] border-2 border-[#238852]">
@@ -1328,16 +1328,17 @@ export default function App() {
                 stripes={currentAthlete.stripes}
                 size="sm"
               />
-            </div>
+            </div>}
           </div>
         </aside>
 
         {/* Center Main Content Area */}
-        <main className="robur-main lg:col-span-6 space-y-6">
+        <main className={`robur-main ${activeTab === 'feed' ? 'lg:col-span-9 robur-feed-main' : 'lg:col-span-6'} space-y-6`}>
           {activeTab === 'feed' && (
-            <>
+            <div className="robur-feed-stream mx-auto w-full max-w-[560px] space-y-4">
               {/* 24h Stories & Status no Tatame Bar */}
               <StoriesBar
+                compactFeed
                 stories={stories}
                 currentAthlete={currentAthlete}
                 onUpdateMatStatus={handleUpdateMatStatus}
@@ -1349,62 +1350,17 @@ export default function App() {
                 onReplyToStory={handleReplyToStory}
               />
 
-              {/* Global Feed Header Connecting All Sedes (Portugal & Salvador - Bahia) */}
-              <div className="space-y-3">
-                <div className="rounded-lg bg-[#141414] border border-[#238852]/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="text-xs text-neutral-200">
-                    <strong className="text-emerald-300 uppercase tracking-wider">
-                      Feed Global Conectado:
-                    </strong>{' '}
-                    Unindo todos os atletas de{' '}
-                    <strong className="text-white">
-                      Robur Jiu Jitsu Portugal
-                    </strong>{' '}
-                    e{' '}
-                    <strong className="text-white">
-                      Robur Jiu Jitsu Brasil Salvador - Bahia
-                    </strong>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateModalOpen(true)}
-                    className="robur-btn-glow min-h-[36px] inline-flex items-center gap-1.5 rounded-md bg-[#238852] hover:bg-[#165B36] px-3.5 py-1.5 text-xs font-semibold text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <PlusSquare className="h-3.5 w-3.5" />
-                    <span>Publicar Treino</span>
-                  </button>
+              {/* An optional unit filter can be cleared without crowding the feed. */}
+              {(feedUnitFilter !== 'ALL' || feedSearchQuery) && (
+                <div className="flex items-center justify-between gap-3 px-3 py-2 text-xs text-neutral-400">
+                  <span>Publicações filtradas</span>
+                  <button type="button" onClick={() => { setFeedUnitFilter('ALL'); setFeedSearchQuery(''); }} className="font-semibold text-emerald-300">Ver todas</button>
                 </div>
-
-                {/* Search by Technique or Athlete Input */}
-                {posts.length > 0 && (
-                  <div className="relative">
-                    <Search className="h-4 w-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={feedSearchQuery}
-                      onChange={(e) => setFeedSearchQuery(e.target.value)}
-                      placeholder="Pesquisar @atleta, faixa (ex: Verde, Azul, Preta) ou técnica..."
-                      aria-label="Pesquisar publicações por técnica ou atleta"
-                      className="w-full rounded-lg bg-[#141414] border border-white/15 pl-10 pr-9 py-2.5 text-xs text-white placeholder:text-neutral-500 focus:border-[#238852] focus:outline-none"
-                    />
-                    {feedSearchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setFeedSearchQuery('')}
-                        aria-label="Limpar pesquisa do feed"
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white p-1 cursor-pointer"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+              )}
 
               {/* Feed Posts Stream OR Real-Account Instagram Onboarding Experience */}
               {filteredFeedPosts.length > 0 ? (
-                <div className="space-y-6">
+                <div className="space-y-4">
                   {filteredFeedPosts.map((post) => (
                     <FeedPostCard
                       key={post.id}
@@ -1421,79 +1377,11 @@ export default function App() {
                   ))}
                 </div>
               ) : posts.length === 0 ? (
-                <div className="rounded-lg bg-[#141414] border border-[#238852]/50 p-1 shadow-xl">
-                  <div className="rounded-md border border-white/10 bg-gradient-to-br from-[#141414] via-[#0B0B0B] to-[#165B36]/20 p-6 sm:p-7 space-y-5">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="space-y-1.5">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-robur-display font-bold uppercase tracking-[0.25em] text-[#238852]">
-                          <Sparkles className="h-3.5 w-3.5" />
-                          <span>Feed 100% Real · Sem Pessoas Aleatórias</span>
-                        </span>
-                        <h2 className="text-lg sm:text-xl font-bold text-white">
-                          Bem-vindo ao Tatame Digital, @{currentAthlete.handle}!
-                        </h2>
-                        <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
-                          Esta rede social não mostra perfis falsos nem fotos de
-                          pessoas aleatórias. Apenas as publicações criadas por ti e
-                          pelos atletas que se cadastrarem aparecem aqui.
-                        </p>
-                      </div>
-                      <AthleteAvatar
-                        src={currentAthlete.avatar}
-                        name={currentAthlete.name}
-                        handle={currentAthlete.handle}
-                        sizeClass="h-14 w-14"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setIsCreateModalOpen(true)}
-                        className="robur-btn-glow rounded-lg bg-[#238852] hover:bg-[#165B36] p-4 text-left space-y-1.5 transition-all cursor-pointer"
-                      >
-                        <Camera className="h-5 w-5 text-white" />
-                        <p className="text-xs font-bold text-white">
-                          1. Publicar Foto ou Cartão
-                        </p>
-                        <p className="text-[11px] text-emerald-100 leading-snug">
-                          Carrega uma foto real do teu treino ou gera um Cartão Oficial Robur com filtros.
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handlePublishQuickStatusStory(
-                            currentAthlete.statusNoTatame
-                          )
-                        }
-                        className="rounded-lg bg-[#0B0B0B] hover:bg-white/5 border border-[#238852]/60 p-4 text-left space-y-1.5 transition-all cursor-pointer"
-                      >
-                        <Flame className="h-5 w-5 text-[#238852]" />
-                        <p className="text-xs font-bold text-white">
-                          2. Lançar Story 24h Agora
-                        </p>
-                        <p className="text-[11px] text-neutral-400 leading-snug">
-                          Transforma o teu status &ldquo;{currentAthlete.statusNoTatame}&rdquo; num Story em 1 clique.
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        className="rounded-lg bg-[#0B0B0B] hover:bg-white/5 border border-white/15 p-4 text-left space-y-1.5 transition-all cursor-pointer"
-                      >
-                        <UserPlus className="h-5 w-5 text-[#238852]" />
-                        <p className="text-xs font-bold text-white">
-                          3. Cadastrar Outro Atleta
-                        </p>
-                        <p className="text-[11px] text-neutral-400 leading-snug">
-                          Cria outra conta real para seguir, reagir com 🥋🔥 e conversar no Direct.
-                        </p>
-                      </button>
-                    </div>
-                  </div>
+                <div className="rounded-2xl border border-white/10 bg-[#111611] py-12 px-5 text-center space-y-3">
+                  <Camera className="mx-auto h-9 w-9 text-neutral-400" />
+                  <h2 className="text-lg font-bold text-white">Nenhuma publicação ainda</h2>
+                  <p className="text-sm text-neutral-400">Compartilhe seu primeiro momento no tatame.</p>
+                  <button type="button" onClick={() => setIsCreateModalOpen(true)} className="inline-flex items-center gap-2 rounded-lg bg-[#238852] hover:bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white"><PlusSquare className="h-4 w-4"/> Nova publicação</button>
                 </div>
               ) : (
                 <div className="rounded-lg bg-[#141414] border border-white/15 p-8 text-center space-y-3">
@@ -1512,7 +1400,7 @@ export default function App() {
                   </button>
                 </div>
               )}
-            </>
+            </div>
           )}
 
           {activeTab === 'academia' && (
@@ -1595,8 +1483,8 @@ export default function App() {
           )}
         </main>
 
-        {/* Right Sidebar (Instagram Web Style: Current Account Switcher, Real Registered Athletes Directory, IBJJF Analyzer Shortcut) */}
-        <aside
+        {/* Right Sidebar (other tabs only) */}
+        {activeTab !== 'feed' && <aside
           aria-label="Contas Reais Cadastradas e Analisador IBJJF"
           className="hidden lg:flex lg:col-span-3 flex-col gap-5"
         >
@@ -1767,7 +1655,7 @@ export default function App() {
               </button>
             </div>
           </div>
-        </aside>
+        </aside>}
       </div>
 
       {/* Fixed Bottom Navigation Bar for Mobile (Instagram Mobile Layout with Dedicated Check-in Tab) */}
