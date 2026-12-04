@@ -42,6 +42,7 @@ import {
 interface ProfileViewProps {
   athlete: AthleteProfile;
   allPosts: FeedPost[];
+  trainingHistory?: React.ReactNode;
   onUpdateProfile: (updated: AthleteProfile) => void;
   onToggleLike: (postId: string) => void;
   onToggleSave: (postId: string) => void;
@@ -58,6 +59,7 @@ const STRIPE_DEGREES: BeltStripes[] = [0, 1, 2, 3, 4];
 export const ProfileView: React.FC<ProfileViewProps> = ({
   athlete,
   allPosts,
+  trainingHistory,
   onUpdateProfile,
   onToggleLike,
   onToggleSave,
@@ -438,6 +440,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
             </form>
           )}
+
+          {trainingHistory}
 
           {/* Current Athlete's Official Belt & True IBJJF Regulatory Facts */}
           <div className="rounded-md bg-[#0B0B0B] border border-white/15 p-4 space-y-4">

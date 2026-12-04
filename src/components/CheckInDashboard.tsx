@@ -11,12 +11,13 @@ interface Props {
   cloudStatus: 'loading' | 'ready' | 'error';
   cloudError?: string;
   onRetry: () => void;
+  onOpenHistory?: () => void;
   onConfirm: (sessionId: string, dateIso: string) => Promise<void>;
   onInspectAthlete?: (id: string) => void;
   management?: React.ReactNode;
 }
 
-export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverrides, cloudStatus, cloudError, onRetry, onConfirm, onInspectAthlete, management }: Props) {
+export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverrides, cloudStatus, cloudError, onRetry, onOpenHistory, onConfirm, onInspectAthlete, management }: Props) {
   const [now, setNow] = useState(() => getAcademyClock(athlete.unit));
   const [week, setWeek] = useState(0);
   const [date, setDate] = useState(() => formatLocalDateIso(getAcademyClock(athlete.unit)));
@@ -81,6 +82,7 @@ export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverri
         {[['Treinos no dia', daily.length], ['Meus confirmados', confirmedToday], ['Na semana', confirmedWeek]].map(([label, value]) => <div key={label} className="rounded-2xl bg-black/25 border border-white/10 p-3 sm:p-4"><div className="text-2xl font-black tabular-nums">{value}</div><div className="mt-1 text-xs text-neutral-300">{label}</div></div>)}
       </div>
     </header>
+    {onOpenHistory && <button type="button" onClick={onOpenHistory} className="w-full flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111411] p-4 text-left hover:border-emerald-600 transition-colors"><span className="flex items-center gap-3"><CalendarCheck className="h-5 w-5 text-emerald-400"/><span><span className="block font-bold text-sm">Meu histórico e evolução</span><span className="block text-xs text-neutral-400 mt-1">Acompanhe seus check-ins e sua constância</span></span></span><ChevronRight size={19}/></button>}
     <div className="rounded-2xl border border-white/10 bg-[#111411] p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2 mb-4">
         <div><h2 className="text-base font-bold flex items-center gap-2"><Calendar size={17} className="text-emerald-400"/> Agenda de treino</h2><p className="text-xs text-neutral-400 mt-1">{days[0].fullDateLabel} – {days[6].fullDateLabel}</p></div>

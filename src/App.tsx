@@ -59,6 +59,7 @@ import { FeedPostCard } from './components/FeedPostCard';
 import { CreatePostModal } from './components/CreatePostModal';
 import { TatameScheduleView } from './components/TatameScheduleView';
 import { CheckInDashboard } from './components/CheckInDashboard';
+import { TrainingHistory } from './components/TrainingHistory';
 import { RoburBlogView } from './components/RoburBlogView';
 import { DirectChatView } from './components/DirectChatView';
 import { ProfileView } from './components/ProfileView';
@@ -1432,6 +1433,7 @@ export default function App() {
               dateOverrides={dateOverrides}
               cloudStatus={checkInStatus}
               cloudError={checkInError}
+              onOpenHistory={() => setActiveTab('profile')}
               onRetry={() => setCheckInRetry(n => n + 1)}
               onConfirm={handleToggleScheduleCheckIn}
               onInspectAthlete={handleInspectAthlete}
@@ -1470,6 +1472,7 @@ export default function App() {
             <ProfileView
               athlete={currentAthlete}
               allPosts={posts}
+              trainingHistory={<TrainingHistory key={checkInScope} athlete={currentAthlete} uid={auth.currentUser?.uid || ''} records={checkIns} sessions={scheduleSessions} status={checkInStatus} onRetry={() => setCheckInRetry(n => n + 1)} onOpenCheckIn={() => setActiveTab('tatame')} />}
               onUpdateProfile={handleUpdateCurrentAthlete}
               onToggleLike={handleToggleLike}
               onToggleSave={handleToggleSave}

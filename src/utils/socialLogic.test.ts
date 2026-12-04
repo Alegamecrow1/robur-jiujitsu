@@ -1109,3 +1109,25 @@ test('no check-in on a date when a session does not run', async () => {
   const gi = INITIAL_TRAINING_SCHEDULE.find(s => s.id === 'sched-br-adulto-gi')!;
   assert.equal(evaluateSessionCheckInAvailability(gi, '2026-12-04', new Date(2026, 11, 4, 15)).canCheckIn, false);
 });
+
+
+test('training history counts only the athlete own unique dated check-ins, excluding future dates', async () => {
+  const {buildTrainingHistory}=await import('./trainingHistory');
+  const base={uid:'u1',athleteId:'a1',sessionId:'s1',unit:'Sede Vila Laura - Salvador' as const,trainingClass:'Adulta' as const,confirmedAt:'2026-12-01T12:00:00Z'};
+  const result=buildTrainingHistory([
+    {...base,dateIso:'2026-11-25'},
+    {...base,dateIso:'2026-12-02'},
+    {...base,dateIso:'2026-12-02'},
+    {...base,dateIso:'2026-12-03',sessionId:'s2'},
+    {...base,dateIso:'2026-12-07'},
+    {...base,dateIso:'2026-12-01',uid:'u2'},
+    {...base,dateIso:'2026-12-01',athleteId:'a2'},
+    {...base,dateIso:'2026-02-30'}
+  ],'u1','a1','2026-12-04','2026-12');
+  assert.equal(result.total,3);
+  assert.equal(result.monthly.length,2);
+  assert.equal(result.days.size,2);
+  assert.equal(result.upcoming.length,1);
+  assert.equal(result.streak,2);
+  assert.equal(result.chart[5].count,2);
+});
