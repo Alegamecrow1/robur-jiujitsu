@@ -178,17 +178,35 @@ export default function App() {
   const [scheduleSessions, setScheduleSessions] = useState<TrainingClassSession[]>(INITIAL_TRAINING_SCHEDULE);
   const [checkIns, setCheckIns] = useState<TrainingCheckIn[]>([]);
   const [checkInStatus, setCheckInStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [checkInError, setCheckInError] = useState('');
+  const [checkInRetry, setCheckInRetry] = useState(0);
   const checkInScope = currentAthlete ? currentAthlete.id + '|' + currentAthlete.unit + '|' + currentAthlete.trainingClass : '';
   useEffect(() => {
     setCheckIns([]);
     setCheckInStatus('loading');
+    setCheckInError('');
     if (!currentAthlete?.trainingClass || !auth.currentUser) return;
     let active = true;
+    const timeout = window.setTimeout(() => {
+      if (active) { setCheckInError('connection-timeout'); setCheckInStatus('error'); }
+    }, 20000);
     const unsubscribe = subscribeTrainingCheckIns(currentAthlete, items => {
-      if (active) { setCheckIns(items); setCheckInStatus('ready'); }
-    }, () => { if (active) setCheckInStatus('error'); });
-    return () => { active = false; unsubscribe(); };
-  }, [checkInScope]);
+      if (active) {
+        window.clearTimeout(timeout);
+        setCheckIns(items);
+        setCheckInError('');
+        setCheckInStatus('ready');
+      }
+    }, error => {
+      if (active) {
+        window.clearTimeout(timeout);
+        const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : 'connection-error';
+        setCheckInError(code);
+        setCheckInStatus('error');
+      }
+    });
+    return () => { active = false; window.clearTimeout(timeout); unsubscribe(); };
+  }, [checkInScope, checkInRetry]);
   const [dateOverrides, setDateOverrides] = useState<
     Record<string, CalendarDateTrainingOverride>
   >(() => loadFromStorage(STORAGE_KEYS.DATE_OVERRIDES, {}));
@@ -1519,6 +1537,8 @@ export default function App() {
               currentAthlete={currentAthlete}
               dateOverrides={dateOverrides}
               cloudStatus={checkInStatus}
+              cloudError={checkInError}
+              onRetry={() => setCheckInRetry(n => n + 1)}
               onConfirm={handleToggleScheduleCheckIn}
               onInspectAthlete={handleInspectAthlete}
               management={isAthleteAdmin(currentAthlete) ? (

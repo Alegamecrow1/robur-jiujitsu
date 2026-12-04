@@ -302,7 +302,7 @@ service cloud.firestore {
     function sameTrainingScope(data) {
       return isAuthenticated() &&
         myTrainingAthlete().uid == request.auth.uid &&
-        data.trainingClass in ["Adulta", "Juvenil"] &&
+        myTrainingProfile().trainingClass in ["Adulta", "Juvenil"] &&
         data.trainingClass == myTrainingProfile().trainingClass &&
         data.unit == myTrainingAthlete().unit;
     }

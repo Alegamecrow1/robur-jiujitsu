@@ -9,12 +9,14 @@ interface Props {
   currentAthlete: AthleteProfile;
   dateOverrides: Record<string, CalendarDateTrainingOverride>;
   cloudStatus: 'loading' | 'ready' | 'error';
+  cloudError?: string;
+  onRetry: () => void;
   onConfirm: (sessionId: string, dateIso: string) => Promise<void>;
   onInspectAthlete?: (id: string) => void;
   management?: React.ReactNode;
 }
 
-export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverrides, cloudStatus, onConfirm, onInspectAthlete, management }: Props) {
+export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverrides, cloudStatus, cloudError, onRetry, onConfirm, onInspectAthlete, management }: Props) {
   const [now, setNow] = useState(() => getAcademyClock(athlete.unit));
   const [week, setWeek] = useState(0);
   const [date, setDate] = useState(() => formatLocalDateIso(getAcademyClock(athlete.unit)));
@@ -95,7 +97,11 @@ export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverri
       <div className="mt-3 flex items-center justify-between text-xs text-neutral-400"><span>Horário local da sede</span><span>{now.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'})}</span></div>
     </div>
     <div className="flex items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Treinos do dia</h2><p className="text-sm text-neutral-400">{selectedLabel} · {turma}</p></div><span className="text-xs text-emerald-300 font-semibold flex items-center gap-1.5"><span className={'h-2 w-2 rounded-full ' + (cloudStatus === 'ready' ? 'bg-emerald-400' : 'bg-amber-400')}/>{cloudStatus === 'ready' ? 'Sincronizado' : cloudStatus === 'loading' ? 'Conectando' : 'Sem sincronização'}</span></div>
-    {cloudStatus === 'error' && <p role="alert" className="rounded-xl bg-amber-950/40 border border-amber-600/40 p-3 text-sm text-amber-200">Não foi possível carregar as presenças do Firebase. Verifique as regras de check-in e atualize a página.</p>}
+    {cloudStatus === 'error' && <div role="alert" className="rounded-xl bg-amber-950/40 border border-amber-600/40 p-4 text-sm text-amber-200 space-y-3">
+      <p>{cloudError?.includes('permission-denied') ? 'O Firebase não autorizou a leitura dos check-ins. A administração precisa publicar as regras que incluem training_checkins no banco da Robur.' : cloudError?.includes('failed-precondition') ? 'A consulta de check-ins não está configurada no Firebase. A administração deve verificar os índices.' : 'A conexão com o Firebase não foi confirmada. Verifique a internet e tente novamente.'}</p>
+      {cloudError && <p className="text-xs opacity-80">Código: {cloudError}</p>}
+      <button type="button" onClick={onRetry} className="rounded-lg bg-white/10 hover:bg-white/20 px-4 py-2 font-bold">Tentar novamente</button>
+    </div>}
     {feedback && <div role={feedback.ok ? 'status' : 'alert'} className={'rounded-xl border p-4 text-sm flex items-center gap-2 ' + (feedback.ok ? 'bg-emerald-950/70 border-emerald-500/40 text-emerald-200 motion-safe:animate-[pulse_0.6s_ease-out]' : 'bg-rose-950/50 border-rose-500/40 text-rose-200')}>{feedback.ok && <CheckCircle2 size={20}/>}<span>{feedback.message}</span></div>}
     {!daily.length && <div className="rounded-2xl border border-dashed border-white/15 bg-[#101310] py-12 px-5 text-center"><Calendar size={32} className="mx-auto text-neutral-500"/><h3 className="mt-3 font-bold">{dateOverrides[date]?.hasTraining === false ? 'Treino suspenso' : 'Sem treino nesta data'}</h3><p className="text-sm text-neutral-400 mt-2">Escolha outro dia para consultar os treinos da sua turma.</p></div>}
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">{daily.map(session => {

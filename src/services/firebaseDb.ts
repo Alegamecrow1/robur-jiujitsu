@@ -628,10 +628,9 @@ export function subscribeTrainingCheckIns(
     { includeMetadataChanges: true },
     snapshot => {
       // Do not report an optimistic/offline write as a saved confirmation.
-      if (snapshot.metadata.fromCache) {
-        onError(new Error('Check-in aguardando conexão com o Firebase.'));
-        return;
-      }
+      // A cache-first snapshot is normal while the server connection starts.
+      // The caller handles a prolonged connection delay separately.
+      if (snapshot.metadata.fromCache) return;
       const items: TrainingCheckIn[] = [];
       snapshot.forEach(s => {
         if (s.metadata.hasPendingWrites) return;
