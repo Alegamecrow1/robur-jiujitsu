@@ -5,19 +5,16 @@ import {
   BeltColor,
   BeltStripes,
   RegisteredAthleteAccount,
-  TrainingClassSession,
   AgeCategory,
 } from '../types/robur';
 import {
   ADULT_BELTS,
-  getSessionTurmaCategory,
   createRegisteredAthleteAccount,
   getOfficialIbjjfGraduationFacts,
   isValidRealGmailAddress,
   JUVENILE_BELTS,
   sanitizeHandle,
 } from '../utils/socialLogic';
-import { INITIAL_TRAINING_SCHEDULE } from '../data/mockData';
 import { auth, googleSignIn, logoutGoogle } from '../services/gmailAuth';
 import { RoburLogo } from './RoburLogo';
 import { RoburOpeningSplashOverlay } from './RoburHeroOpening';
@@ -37,7 +34,6 @@ import {
 interface AuthScreenProps {
   registeredAccounts: RegisteredAthleteAccount[];
   existingAthlete?: AthleteProfile | null;
-  trainingSessions?: TrainingClassSession[];
   onRegisterAccount: (
     account: RegisteredAthleteAccount,
     oauthAccessToken?: string | null
@@ -59,7 +55,6 @@ const UNIT_OPTIONS: AcademyUnit[] = [
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   registeredAccounts,
   existingAthlete,
-  trainingSessions = INITIAL_TRAINING_SCHEDULE,
   onRegisterAccount,
   onCancelSwitch,
 }) => {
@@ -82,15 +77,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [customAvatarName, setCustomAvatarName] = useState<string | null>(null);
   const [regUnit, setRegUnit] = useState<AcademyUnit>(existingAthlete?.unit || 'Robur Portugal');
   const [regTrainingClass, setRegTrainingClass] = useState<'Adulta' | 'Juvenil' | ''>(existingAthlete?.trainingClass === 'Adulta' ? 'Adulta' : existingAthlete?.trainingClass === 'Juvenil' ? 'Juvenil' : '');
-  const [regSession, setRegSession] = useState(existingAthlete?.preferredSessionId || '');
   const [regAgeCategory, setRegAgeCategory] = useState<AgeCategory | ''>(existingAthlete?.ageCategory || '');
   const [regBelt, setRegBelt] = useState<BeltColor>(existingAthlete?.belt || 'Branca');
   const [regStripes, setRegStripes] = useState<BeltStripes>(existingAthlete?.stripes || 0);
   const [regBio, setRegBio] = useState(existingAthlete?.bio || '');
-  const availableSessions = trainingSessions.filter(s => s.unit === regUnit &&
-    (regTrainingClass === 'Adulta' ? getSessionTurmaCategory(s) === 'Turma Adulta' :
-    regTrainingClass === 'Juvenil' ? getSessionTurmaCategory(s) === 'Turma Juvenil' : false));
-  const changeUnit = (unit: AcademyUnit) => { if (existingAthlete) return; setRegUnit(unit); setRegSession(''); };
+  const changeUnit = (unit: AcademyUnit) => { if (existingAthlete) return; setRegUnit(unit); };
   const [errorMessage, setErrorMessage] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
   const [connected, setConnected] = useState(Boolean(auth.currentUser?.emailVerified));
@@ -136,7 +127,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
     const cleanName = regName.trim();
     if (!cleanName) { setErrorMessage('Informe o seu nome completo.'); return; }
-    if (!regTrainingClass || !regAgeCategory || !availableSessions.some(s => s.id === regSession)) { setErrorMessage('Escolha a sua faixa etária, a turma em que realmente treina e um horário disponível da sua sede.'); return; }
+    if (!regTrainingClass || !regAgeCategory) { setErrorMessage('Escolha a sua faixa etária e a turma em que realmente treina.'); return; }
     const finalHandle = sanitizeHandle(regHandle, cleanName);
     if (registeredAccounts.some(acc => acc.athlete.id !== existingAthlete?.id && acc.athlete.handle.toLowerCase() === finalHandle.toLowerCase())) {
       setErrorMessage('Este nome de utilizador já está registado. Escolha outro.');
@@ -147,7 +138,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     try {
       const account = createRegisteredAthleteAccount({
         name: cleanName, handle: finalHandle, email: user.email, unit: regUnit,
-        trainingClass: regTrainingClass, preferredSessionId: regSession, ageCategory: regAgeCategory,
+        trainingClass: regTrainingClass, ageCategory: regAgeCategory,
         turmaCategory: regTrainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil',
         belt: regBelt, stripes: regStripes, bio: regBio.trim(), avatar: regAvatar,
         isGmailVerified: true,
@@ -525,18 +516,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     <div className="grid grid-cols-2 gap-3" role="group" aria-label="Turma de treino">
                       {(['Adulta','Juvenil'] as const).map(group => (
                         <button type="button" key={group} aria-pressed={regTrainingClass === group}
-                          onClick={() => { setRegTrainingClass(group); setRegSession(''); }}
+                          onClick={() => setRegTrainingClass(group)}
                           className={`min-h-[64px] rounded-xl border px-3 py-4 text-sm font-bold transition-colors ${regTrainingClass === group ? 'bg-[#238852] border-emerald-400 text-white' : 'bg-[#141414] border-white/15 text-neutral-300 hover:border-emerald-400'}`}>Turma {group}</button>
                       ))}
                     </div>
-                    <div><label htmlFor="reg-session" className="block text-xs font-semibold text-neutral-200 mb-2">Qual é o seu horário principal? *</label>
-                      <select id="reg-session" required value={regSession} onChange={e => setRegSession(e.target.value)} disabled={!regTrainingClass} className="w-full rounded-md bg-[#141414] border border-white/15 px-3 py-3 text-sm text-white">
-                        <option value="">Selecione os dias e horário</option>
-                        {availableSessions.map(s => <option key={s.id} value={s.id}>{s.title} · {s.dayOfWeek} · {s.timeRange}</option>)}
-                      </select>
-                      {regTrainingClass && availableSessions.length === 0 && <p className="mt-2 text-xs text-amber-300">Nenhum horário cadastrado para esta turma. Fale com a administração.</p>}
-                      <p className="mt-2 text-xs text-neutral-400">Horários da sede selecionada, em hora local. Você poderá consultar os outros treinos da sua turma.</p>
-                    </div>
+                    <p className="text-xs text-neutral-400">Os horários de treino estarão disponíveis na agenda da sua sede e turma.</p>
                     <div><label htmlFor="reg-age-category" className="block text-xs font-semibold text-neutral-200 mb-2">Qual é a sua faixa etária? *</label>
                       <select id="reg-age-category" required value={regAgeCategory} onChange={e => setRegAgeCategory(e.target.value as AgeCategory)} className="w-full rounded-md bg-[#141414] border border-white/15 px-3 py-3 text-sm text-white">
                         <option value="">Selecione sua faixa etária</option>

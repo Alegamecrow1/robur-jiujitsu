@@ -1081,3 +1081,10 @@ test('gray belt can choose either adult or juvenile training without changing be
     assert.ok(slots.every(s => getSessionTurmaCategory(s) === expected));
   }
 });
+
+
+test('training class registration does not require a preferred schedule', () => {
+  const { athlete } = createRegisteredAthleteAccount({ name: 'Atleta teste', handle: 'teste_sem_horario', email: 'teste@example.com', unit: 'Sede Vila Laura - Salvador', belt: 'Cinza', stripes: 0, ageCategory: 'Infantil/Juvenil (4 a 15 anos)', trainingClass: 'Adulta' });
+  assert.equal(athlete.turmaCategory, 'Turma Adulta');
+  assert.equal(athlete.preferredSessionId, undefined);
+});
