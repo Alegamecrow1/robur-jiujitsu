@@ -284,17 +284,10 @@ export async function syncFeedPostToFirestore(post: FeedPost): Promise<void> {
   }
 }
 
-export async function deleteFeedPostFromFirestore(
-  postId: string
-): Promise<void> {
+export async function deleteFeedPostFromFirestore(postId: string): Promise<void> {
   const db = getDb();
-  if (!db || !auth.currentUser) return;
-  const path = `posts/${postId}`;
-  try {
-    await deleteDoc(doc(db, 'posts', postId));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, path);
-  }
+  if (!db || !auth.currentUser) throw new Error('Autenticação necessária.');
+  await deleteDoc(doc(db, 'posts', postId));
 }
 
 export async function deleteStoryFromFirestore(storyId: string): Promise<void> {
@@ -419,9 +412,7 @@ export function subscribeToFirestoreCollections(callbacks: {
           });
         }
       });
-      if (items.length > 0) {
-        callbacks.onPostsUpdate(items);
-      }
+      callbacks.onPostsUpdate(items);
     },
     (err) => {
       try {
@@ -457,9 +448,7 @@ export function subscribeToFirestoreCollections(callbacks: {
           });
         }
       });
-      if (items.length > 0) {
-        callbacks.onStoriesUpdate(items);
-      }
+      callbacks.onStoriesUpdate(items);
     },
     (err) => {
       try {

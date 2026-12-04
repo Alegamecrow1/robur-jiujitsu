@@ -645,12 +645,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
                   <button
                     type="submit"
+                    disabled={isRegistering}
                     data-testid="submit-create-account"
                     className="robur-btn-glow w-full min-h-[44px] flex items-center justify-center gap-2 rounded-md bg-[#238852] hover:bg-[#165B36] px-4 py-3 text-sm font-semibold text-white transition-all cursor-pointer"
                   >
                     <UserPlus className="h-4 w-4" />
                     <span>
-                      Cadastrar com Gmail &amp; Confirmar Identidade · Oss!
+                      {isRegistering ? 'A guardar cadastro…' : 'Concluir cadastro · Oss!'}
                     </span>
                     <ArrowRight className="h-4 w-4" />
                   </button>

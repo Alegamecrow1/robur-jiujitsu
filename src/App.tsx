@@ -210,6 +210,11 @@ export default function App() {
         setAuthError('');
         setCurrentAthlete(null);
         setRegisteredAccounts([]);
+        setConversations([]);
+        setFollowedAthleteIds([]);
+        setNotifications([]);
+        setPosts([]);
+        setStories([]);
         loadAuthenticatedAthlete(user).then(profile => {
           if (attempt !== generation || auth.currentUser?.uid !== user.uid) return;
           setCurrentAthlete(profile);
@@ -241,6 +246,11 @@ export default function App() {
         unsubFirestore = null;
         setCurrentAthlete(null);
         setRegisteredAccounts([]);
+        setConversations([]);
+        setFollowedAthleteIds([]);
+        setNotifications([]);
+        setPosts([]);
+        setStories([]);
         setAuthError('');
         setAuthReady(true);
       }
