@@ -28,17 +28,17 @@ export const RoburLogo: React.FC<RoburLogoProps> = ({
     sm: { width: 92, height: 116 },
     md: { width: 156, height: 196 },
     lg: { width: 236, height: 296 },
-    xl: { width: 288, height: 360 },
-    hero: { width: 340, height: 424 },
+    xl: { width: 340, height: 426 },
+    hero: { width: 460, height: 574 },
   }[size];
 
   const uniqueId = React.useId().replace(/:/g, '');
 
   return (
-    <div className={`inline-flex flex-col items-center select-none ${className}`}>
+    <div className={`inline-flex max-w-full flex-col items-center select-none ${className}`}>
       {!imgFailed ? (
         <div
-          className={`relative shrink-0 flex items-center justify-center ${
+          className={`relative max-w-full shrink-0 flex items-center justify-center ${
             animated ? 'robur-animate-opening-float' : ''
           }`}
         >
@@ -49,7 +49,7 @@ export const RoburLogo: React.FC<RoburLogoProps> = ({
             />
           )}
           <div
-            style={{ width: dimensions.width, height: dimensions.height }}
+            style={{ width: `min(${dimensions.width}px, ${size === 'hero' ? '92vw' : size === 'xl' ? '82vw' : '90vw'})`, aspectRatio: `${dimensions.width} / ${dimensions.height}`, maxWidth: '100%' }}
             className="relative z-10 shrink-0 flex items-center justify-center"
           >
             <img
@@ -57,6 +57,7 @@ export const RoburLogo: React.FC<RoburLogoProps> = ({
               alt="Escudo Oficial Robur Jiu Jitsu"
               onError={() => setImgFailed(true)}
               className="w-full h-full object-contain object-center drop-shadow-[0_0_26px_rgba(35,136,82,0.65)]"
+              style={size === 'hero' || size === 'xl' ? { transform: 'scale(1.2)' } : undefined}
             />
           </div>
         </div>
@@ -69,7 +70,7 @@ export const RoburLogo: React.FC<RoburLogoProps> = ({
           xmlns="http://www.w3.org/2000/svg"
           role="img"
           aria-label="Escudo Oficial Robur Jiu Jitsu"
-          className="shrink-0 drop-shadow-[0_0_22px_rgba(35,136,82,0.38)]"
+          className="max-w-full h-auto shrink-0 drop-shadow-[0_0_22px_rgba(35,136,82,0.38)]"
         >
           <defs>
             <linearGradient
