@@ -1088,3 +1088,24 @@ test('training class registration does not require a preferred schedule', () => 
   assert.equal(athlete.turmaCategory, 'Turma Adulta');
   assert.equal(athlete.preferredSessionId, undefined);
 });
+
+
+test('check-in follows the selected class even when belt and age suggest a different group', async () => {
+  const { INITIAL_TRAINING_SCHEDULE } = await import('../data/mockData');
+  const { filterSessionsByAthleteSedeAndTurma, getAthleteTurmaCategory, getSessionTurmaCategory, getAcademyClock } = await import('./socialLogic');
+  for (const trainingClass of ['Adulta', 'Juvenil'] as const) {
+    const athlete: AthleteProfile = { ...mockAuthor, belt: trainingClass === 'Adulta' ? 'Cinza' : 'Preta', trainingClass };
+    const group = getAthleteTurmaCategory(athlete);
+    const visible = filterSessionsByAthleteSedeAndTurma(INITIAL_TRAINING_SCHEDULE, athlete.unit, group);
+    assert.equal(group, 'Turma ' + trainingClass);
+    assert.ok(visible.length > 0 && visible.every(s => s.unit === athlete.unit && getSessionTurmaCategory(s) === group));
+  }
+  const instant = new Date('2026-12-05T01:00:00Z');
+  assert.equal(getAcademyClock('Sede Vila Laura - Salvador', instant).getDate(), 4);
+  assert.equal(getAcademyClock('Robur Portugal', instant).getDate(), 5);
+});
+test('no check-in on a date when a session does not run', async () => {
+  const { INITIAL_TRAINING_SCHEDULE } = await import('../data/mockData');
+  const gi = INITIAL_TRAINING_SCHEDULE.find(s => s.id === 'sched-br-adulto-gi')!;
+  assert.equal(evaluateSessionCheckInAvailability(gi, '2026-12-04', new Date(2026, 11, 4, 15)).canCheckIn, false);
+});

@@ -89,7 +89,7 @@ interface TatameScheduleViewProps {
   sessions: TrainingClassSession[];
   currentAthlete: AthleteProfile;
   dateOverrides?: Record<string, CalendarDateTrainingOverride>;
-  onToggleCheckIn: (sessionId: string, dateIso?: string) => void;
+  onToggleCheckIn: (sessionId: string, dateIso?: string) => Promise<void>;
   onSetDateTrainingStatus?: (
     dateIso: string,
     hasTraining: boolean,
@@ -310,7 +310,7 @@ export const TatameScheduleView: React.FC<TatameScheduleViewProps> = ({
     setFormFocusTopic(blueprint.focusTopic);
   };
 
-  const triggerCheckInWithAnimation = (
+  const triggerCheckInWithAnimation = async (
     session: TrainingClassSession,
     activeDayInfo: CalendarDayInfo
   ) => {
@@ -323,7 +323,8 @@ export const TatameScheduleView: React.FC<TatameScheduleViewProps> = ({
 
     // One-way confirmation to GO ("so tem o cheking da pessoa ir não tem de não ir")
     if (!alreadyConfirmed) {
-      onToggleCheckIn(session.id, dateIso);
+      try { await onToggleCheckIn(session.id, dateIso); }
+      catch { setStatusFeedback('Não foi possível salvar o check-in. Volte à tela principal e tente novamente.'); return; }
     }
 
     const turmaCat = getSessionTurmaCategory(session);
@@ -410,6 +411,7 @@ export const TatameScheduleView: React.FC<TatameScheduleViewProps> = ({
       timeRange: formTimeRange,
       dayOfWeek: formDayOfWeek,
       modality: formModality,
+      turmaCategory: formTurmaCategory,
       instructorName: formInstructorName,
       instructorBelt: formInstructorBelt,
       focusTopic: formFocusTopic,
@@ -481,9 +483,7 @@ export const TatameScheduleView: React.FC<TatameScheduleViewProps> = ({
       dateIso
     );
     const attendeesForDay = getSessionAttendeesForDate(session, dateIso);
-    const allSessionAttendees = session.confirmedAttendees || [];
-    const visibleAttendees =
-      attendeesForDay.length > 0 ? attendeesForDay : allSessionAttendees;
+    const visibleAttendees = attendeesForDay;
 
     const availability = evaluateSessionCheckInAvailability(
       session,

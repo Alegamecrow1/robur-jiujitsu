@@ -693,8 +693,7 @@ export function getSessionTurmaCategory(
   if (session.turmaCategory) {
     return session.turmaCategory;
   }
-  const text = `${session.title} ${session.modality}`.toLowerCase();
-  if (text.includes('infantil') || text.includes('juvenil')) {
+  if (session.modality === 'Jiu-Jitsu Infantil' || session.modality === 'Jiu-Jitsu Juvenil') {
     return 'Turma Juvenil';
   }
   return 'Turma Adulta';
@@ -913,6 +912,10 @@ export function evaluateSessionCheckInAvailability(
           .reverse()
           .join('/')}.`,
     };
+  }
+
+  if (!doesSessionRunOnDate(session, dateIso, dateOverrides)) {
+    return { ...parsedTime, canCheckIn: false, hasTimePassed: false, status: 'encerrado', statusLabel: 'Sem treino nesta data', reason: 'Este treino não está agendado para o dia selecionado.' };
   }
 
   if (dateIso < todayIso) {
@@ -1203,6 +1206,7 @@ export interface CalendarCheckInCreationBlueprint {
   dayOfWeek: string;
   timeRange: string;
   modality: TrainingClassSession['modality'];
+  turmaCategory?: TurmaGroupCategory;
   instructorName: string;
   instructorBelt: string;
   focusTopic: string;
@@ -1340,7 +1344,7 @@ export function getSessionAttendeesForDate(
 ) {
   const list = session.confirmedAttendees || [];
   if (!dateIso) return list;
-  return list.filter((a) => !a.dateIso || a.dateIso === dateIso);
+  return list.filter((a) => a.dateIso === dateIso);
 }
 
 export interface VisibleConfirmedCheckInRecord {
@@ -1400,8 +1404,8 @@ export function isAthleteConfirmedInSession(
   if (session.confirmedAttendees && session.confirmedAttendees.length > 0) {
     return session.confirmedAttendees.some(
       (a) =>
-        (a.athleteId === athlete.id || a.athleteHandle === athlete.handle) &&
-        (!dateIso || !a.dateIso || a.dateIso === dateIso)
+        a.athleteId === athlete.id &&
+        (!dateIso || a.dateIso === dateIso)
     );
   }
   return !dateIso && Boolean(session.isCheckedIn);
@@ -1482,8 +1486,8 @@ export function toggleScheduleCheckIn(
     const existingList = session.confirmedAttendees || [];
     const alreadyConfirmed = existingList.some(
       (a) =>
-        (a.athleteId === athlete.id || a.athleteHandle === athlete.handle) &&
-        (!dateIso || !a.dateIso || a.dateIso === dateIso)
+        a.athleteId === athlete.id &&
+        (!dateIso || a.dateIso === dateIso)
     );
 
     // Once confirmed to go, check-in is permanently saved ("guarda") and cannot be un-checked ("não tem de não ir")
@@ -1592,6 +1596,7 @@ export function addOrUpdateTrainingSession(
             timeRange: cleanTime,
             dayOfWeek: cleanDays,
             modality: input.modality,
+            turmaCategory: input.turmaCategory || getSessionTurmaCategory({ title: cleanTitle, modality: input.modality }),
             instructorName: cleanInstructor,
             instructorBelt: cleanInstructorBelt,
             focusTopic: cleanFocus,
@@ -1612,6 +1617,7 @@ export function addOrUpdateTrainingSession(
     timeRange: cleanTime,
     dayOfWeek: cleanDays,
     modality: input.modality,
+    turmaCategory: input.turmaCategory || getSessionTurmaCategory({ title: cleanTitle, modality: input.modality }),
     instructorName: cleanInstructor,
     instructorBelt: cleanInstructorBelt,
     focusTopic: cleanFocus,
@@ -2109,3 +2115,14 @@ export function voteStoryPoll(
   });
 }
 
+
+
+// Calendar helpers operate on the academy's local wall clock.
+export function getAcademyClock(unit: AcademyUnit, instant = new Date()): Date {
+  const timeZone = unit === 'Robur Portugal' ? 'Europe/Lisbon' : 'America/Bahia';
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
+    minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(instant).map(p => [p.type, p.value]));
+  return new Date(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
+}

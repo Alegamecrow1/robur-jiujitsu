@@ -38,12 +38,12 @@ import {
   isAthleteAdmin,
   isAthleteConfirmedInSession,
   markStoryViewed,
-  mergeStoredScheduleWithOfficialDefaults,
+  getSessionTurmaCategory,
+  getAcademyClock,
   setCalendarDateTrainingStatus,
   toggleFollowAthlete,
   togglePostLike,
   togglePostSave,
-  toggleScheduleCheckIn,
   toggleStoryLike,
   TrainingSessionInput,
   voteStoryPoll,
@@ -59,6 +59,7 @@ import {
 import { FeedPostCard } from './components/FeedPostCard';
 import { CreatePostModal } from './components/CreatePostModal';
 import { TatameScheduleView } from './components/TatameScheduleView';
+import { CheckInDashboard } from './components/CheckInDashboard';
 import { DirectChatView } from './components/DirectChatView';
 import { ProfileView } from './components/ProfileView';
 import { AthleteDetailModal } from './components/AthleteDetailModal';
@@ -76,6 +77,9 @@ import {
   deleteStoryFromFirestore,
   syncFeedPostToFirestore,
   syncScheduleSessionToFirestore,
+  saveTrainingCheckIn,
+  subscribeTrainingCheckIns,
+  type TrainingCheckIn,
   syncStoryToFirestore,
   testConnection,
 } from './services/firebaseDb';
@@ -172,12 +176,20 @@ export default function App() {
     loadFromStorage(STORAGE_KEYS.CHATS, [])
   );
   const [activeConversationId, setActiveConversationId] = useState<string>('');
-  const [scheduleSessions, setScheduleSessions] = useState<TrainingClassSession[]>(() =>
-    mergeStoredScheduleWithOfficialDefaults(
-      loadFromStorage(STORAGE_KEYS.SCHEDULE, INITIAL_TRAINING_SCHEDULE),
-      INITIAL_TRAINING_SCHEDULE
-    )
-  );
+  const [scheduleSessions, setScheduleSessions] = useState<TrainingClassSession[]>(INITIAL_TRAINING_SCHEDULE);
+  const [checkIns, setCheckIns] = useState<TrainingCheckIn[]>([]);
+  const [checkInStatus, setCheckInStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const checkInScope = currentAthlete ? currentAthlete.id + '|' + currentAthlete.unit + '|' + currentAthlete.trainingClass : '';
+  useEffect(() => {
+    setCheckIns([]);
+    setCheckInStatus('loading');
+    if (!currentAthlete?.trainingClass || !auth.currentUser) return;
+    let active = true;
+    const unsubscribe = subscribeTrainingCheckIns(currentAthlete, items => {
+      if (active) { setCheckIns(items); setCheckInStatus('ready'); }
+    }, () => { if (active) setCheckInStatus('error'); });
+    return () => { active = false; unsubscribe(); };
+  }, [checkInScope]);
   const [dateOverrides, setDateOverrides] = useState<
     Record<string, CalendarDateTrainingOverride>
   >(() => loadFromStorage(STORAGE_KEYS.DATE_OVERRIDES, {}));
@@ -225,11 +237,11 @@ export default function App() {
             onPostsUpdate: (remotePosts) => setPosts(remotePosts),
             onStoriesUpdate: (remoteStories) => setStories(remoteStories),
             onAthletesUpdate: (remoteAthletes) => setRegisteredAccounts(prev => mergeRemoteAthletesIntoAccounts(prev, remoteAthletes)),
-            onScheduleUpdate: (remoteSessions) => setScheduleSessions(prev => {
-              const byId = new Map(prev.map(s => [s.id, s]));
+            onScheduleUpdate: (remoteSessions) => setScheduleSessions(() => {
+              const byId = new Map(INITIAL_TRAINING_SCHEDULE.map(s => [s.id, s]));
               for (const rs of remoteSessions) {
                 const existing = byId.get(rs.id);
-                byId.set(rs.id, existing ? { ...existing, confirmedAttendees: rs.confirmedAttendees } : rs);
+                byId.set(rs.id, { ...existing, ...rs, turmaCategory: rs.turmaCategory || (existing ? getSessionTurmaCategory(existing) : getSessionTurmaCategory(rs)) });
               }
               return Array.from(byId.values());
             }),
@@ -755,65 +767,31 @@ export default function App() {
     return { ok: true };
   };
 
-  const handleToggleScheduleCheckIn = (
-    sessionId: string,
-    dateIso?: string
-  ) => {
-    const targetSession = scheduleSessions.find((s) => s.id === sessionId);
-    if (!targetSession) return;
-
-    if (dateIso) {
-      const availability = evaluateSessionCheckInAvailability(
-        targetSession,
-        dateIso,
-        new Date(),
-        dateOverrides
-      );
-      if (!availability.canCheckIn) {
-        return;
-      }
+  const handleToggleScheduleCheckIn = async (sessionId: string, dateIso?: string): Promise<void> => {
+    const targetSession = scheduleSessions.find(s => s.id === sessionId);
+    const user = auth.currentUser;
+    if (!targetSession || !dateIso || !user) throw new Error('Treino ou sessão indisponível.');
+    if (targetSession.unit !== currentAthlete.unit ||
+        getSessionTurmaCategory(targetSession) !== getAthleteTurmaCategory(currentAthlete)) {
+      throw new Error('Este treino não pertence à sua turma.');
     }
-
-    const wasConfirmed = isAthleteConfirmedInSession(
-      targetSession,
-      currentAthlete,
-      dateIso
-    );
-
-    setScheduleSessions((prev) => {
-      const next = toggleScheduleCheckIn(
-        prev,
-        sessionId,
-        currentAthlete,
-        dateIso,
-        new Date(),
-        dateOverrides
-      );
-      try {
-        window.localStorage.setItem(
-          STORAGE_KEYS.SCHEDULE,
-          JSON.stringify(next)
-        );
-      } catch {
-        // Ignore storage quota errors
-      }
-      const updatedSession = next.find((s) => s.id === sessionId);
-      if (auth.currentUser && updatedSession) {
-        syncScheduleSessionToFirestore(updatedSession).catch(() => {});
-      }
-      return next;
-    });
-
-    if (!wasConfirmed) {
-      const dateSuffix = dateIso
-        ? ` em ${dateIso.split('-').reverse().join('/')}`
-        : '';
-      pushActivity(
-        currentAthlete,
-        `confirmou presença no treino${dateSuffix}: ${targetSession.title} (${targetSession.unit}).`
-      );
-    }
+    const availability = evaluateSessionCheckInAvailability(targetSession, dateIso, getAcademyClock(currentAthlete.unit), dateOverrides);
+    if (!availability.canCheckIn) throw new Error(availability.reason);
+    const item = await saveTrainingCheckIn(currentAthlete, targetSession, dateIso);
+    if (auth.currentUser?.uid !== user.uid) return;
+    setCheckIns(prev => [...prev.filter(x => !(x.uid === item.uid && x.sessionId === item.sessionId && x.dateIso === item.dateIso)), item]);
   };
+
+  // Only cloud-confirmed, dated records are displayed as current check-ins.
+  const rosterProfiles = new Map(registeredAccounts.map(a => [a.athlete.id, a.athlete]));
+  rosterProfiles.set(currentAthlete.id, currentAthlete);
+  const visibleScheduleSessions = scheduleSessions.map(session => ({
+    ...session,
+    confirmedAttendees: checkIns.filter(c => c.sessionId === session.id && c.unit === currentAthlete.unit && c.trainingClass === currentAthlete.trainingClass).map(c => {
+      const p = rosterProfiles.get(c.athleteId);
+      return { athleteId: c.athleteId, athleteName: p?.name || 'Atleta Robur', athleteHandle: p?.handle || '', athleteBelt: p?.belt || 'Branca' as const, athleteStripes: p?.stripes || 0 as const, athleteAvatar: p?.avatar || '', confirmedAt: c.confirmedAt, dateIso: c.dateIso };
+    }),
+  }));
 
   const handleSaveScheduleSession = (
     input: TrainingSessionInput
@@ -830,7 +808,7 @@ export default function App() {
     if (auth.currentUser) {
       const saved = input.id
         ? result.sessions.find((s) => s.id === input.id)
-        : result.sessions[result.sessions.length - 1];
+        : result.sessions[0];
       if (saved) {
         syncScheduleSessionToFirestore(saved).catch(() => {});
       }
@@ -1537,15 +1515,25 @@ export default function App() {
           )}
 
           {activeTab === 'tatame' && (
-            <TatameScheduleView
-              sessions={scheduleSessions}
+            <CheckInDashboard
+              sessions={visibleScheduleSessions}
               currentAthlete={currentAthlete}
               dateOverrides={dateOverrides}
-              onToggleCheckIn={handleToggleScheduleCheckIn}
-              onSetDateTrainingStatus={handleSetDateTrainingStatus}
-              onSaveSession={handleSaveScheduleSession}
-              onDeleteSession={handleDeleteScheduleSession}
+              cloudStatus={checkInStatus}
+              onConfirm={handleToggleScheduleCheckIn}
               onInspectAthlete={handleInspectAthlete}
+              management={isAthleteAdmin(currentAthlete) ? (
+                <TatameScheduleView
+                  sessions={visibleScheduleSessions}
+                  currentAthlete={currentAthlete}
+                  dateOverrides={dateOverrides}
+                  onToggleCheckIn={handleToggleScheduleCheckIn}
+                  onSetDateTrainingStatus={handleSetDateTrainingStatus}
+                  onSaveSession={handleSaveScheduleSession}
+                  onDeleteSession={handleDeleteScheduleSession}
+                  onInspectAthlete={handleInspectAthlete}
+                />
+              ) : undefined}
             />
           )}
 

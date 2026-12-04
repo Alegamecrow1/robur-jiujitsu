@@ -185,6 +185,7 @@ service cloud.firestore {
           "instructor",
           "category",
           "confirmedAthletes",
+          "turmaCategory",
           "maxCapacity",
           "updatedAt"
         ]) &&
@@ -195,6 +196,7 @@ service cloud.firestore {
         data.title is string && data.title.size() > 0 && data.title.size() <= 160 &&
         data.instructor is string && data.instructor.size() > 0 && data.instructor.size() <= 160 &&
         data.category is string && data.category.size() > 0 && data.category.size() <= 64 &&
+        (!("turmaCategory" in data) || data.turmaCategory in ["Turma Adulta", "Turma Juvenil"]) &&
         data.maxCapacity is int && data.maxCapacity >= 1 && data.maxCapacity <= 500 &&
         data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
     }
@@ -288,24 +290,68 @@ service cloud.firestore {
         (resource.data.authorUid == request.auth.uid || isAdmin());
     }
 
+    // The private membership and linked public profile determine the scope.
+    function myTrainingProfile() {
+      return get(/databases/$(database)/documents/users_private/$(request.auth.uid)).data;
+    }
+
+    function myTrainingUnit() {
+      return get(/databases/$(database)/documents/athletes_public/$(myTrainingProfile().athleteId)).data.unit;
+    }
+
+    function sameTrainingScope(data) {
+      return isAuthenticated() &&
+        data.trainingClass in ["Adulta", "Juvenil"] &&
+        data.trainingClass == myTrainingProfile().trainingClass &&
+        data.unit == myTrainingUnit();
+    }
+
+    function existingSessionMatches(data) {
+      let s = get(/databases/$(database)/documents/schedule_sessions/$(data.sessionId)).data;
+      return s.unit == data.unit &&
+        s.get("turmaCategory", s.category in ["Jiu-Jitsu Infantil", "Jiu-Jitsu Juvenil"] ? "Turma Juvenil" : "Turma Adulta") == "Turma " + data.trainingClass;
+    }
+
+    // Official recurring templates may not yet exist as Firestore documents.
+    function officialSessionMatches(data) {
+      return
+        (data.unit == "Sede Vila Laura - Salvador" &&
+          ((data.trainingClass == "Adulta" && data.sessionId in ["sched-br-adulto-gi", "sched-br-adulto-nogi", "sched-br-adulto-combate"]) ||
+           (data.trainingClass == "Juvenil" && data.sessionId in ["sched-br-infantil", "sched-br-juvenil"]))) ||
+        (data.unit == "Robur Portugal" &&
+          ((data.trainingClass == "Adulta" && data.sessionId in ["sched-pt-adulto", "sched-pt-comp"]) ||
+           (data.trainingClass == "Juvenil" && data.sessionId in ["sched-pt-infantil", "sched-pt-juvenil"])));
+    }
+
+    function checkInSessionMatches(data) {
+      return exists(/databases/$(database)/documents/schedule_sessions/$(data.sessionId))
+        ? existingSessionMatches(data) : officialSessionMatches(data);
+    }
+
+    match /training_checkins/{checkInId} {
+      allow read: if sameTrainingScope(resource.data);
+      allow create: if isAuthenticated() &&
+        request.resource.data.keys().hasAll(["uid", "athleteId", "sessionId", "dateIso", "unit", "trainingClass", "createdAt"]) &&
+        request.resource.data.keys().hasOnly(["uid", "athleteId", "sessionId", "dateIso", "unit", "trainingClass", "createdAt"]) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.athleteId == myTrainingProfile().athleteId &&
+        get(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.uid == request.auth.uid &&
+        request.resource.data.sessionId is string &&
+        request.resource.data.sessionId.matches("^[a-zA-Z0-9_-]{1,128}$") &&
+        request.resource.data.dateIso is string &&
+        request.resource.data.dateIso.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") &&
+        checkInId == request.auth.uid + "_" + request.resource.data.sessionId + "_" + request.resource.data.dateIso &&
+        request.resource.data.createdAt == request.time &&
+        sameTrainingScope(request.resource.data) &&
+        checkInSessionMatches(request.resource.data);
+      allow update, delete: if false;
+    }
+
     match /schedule_sessions/{sessionId} {
       allow read: if isAuthenticated();
-      allow create: if isAdmin() &&
+      allow create, update: if isAdmin() &&
         isValidScheduleSession(request.resource.data) &&
         request.resource.data.id == sessionId;
-      allow update: if isAuthenticated() &&
-        isValidScheduleSession(request.resource.data) &&
-        request.resource.data.id == resource.data.id &&
-        (
-          isAdmin() ||
-          (
-            request.resource.data.unit == resource.data.unit &&
-            request.resource.data.title == resource.data.title &&
-            request.resource.data.instructor == resource.data.instructor &&
-            request.resource.data.dayOfWeek == resource.data.dayOfWeek &&
-            request.resource.data.timeRange == resource.data.timeRange
-          )
-        );
       allow delete: if isAdmin();
     }
   }

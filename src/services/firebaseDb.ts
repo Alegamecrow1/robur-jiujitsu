@@ -8,6 +8,7 @@ import {
   query,
   where,
   writeBatch,
+  serverTimestamp,
   getDocFromServer,
   getDocsFromServer,
   setDoc,
@@ -26,6 +27,7 @@ import {
   TrainingClassSession,
 } from '../types/robur';
 import type { User } from 'firebase/auth';
+import { getSessionTurmaCategory } from '../utils/socialLogic';
 
 let cachedDb: Firestore | null = null;
 
@@ -352,6 +354,7 @@ export async function syncScheduleSessionToFirestore(
       title: session.title,
       instructor: session.instructorName,
       category: session.modality,
+      turmaCategory: getSessionTurmaCategory(session),
       confirmedAthletes: session.confirmedAttendees || [],
       maxCapacity: 30,
       updatedAt: new Date().toISOString(),
@@ -527,6 +530,7 @@ export function subscribeToFirestoreCollections(callbacks: {
             instructorName: d.instructor,
             instructorBelt: 'Faixa Preta',
             modality: d.category || 'Jiu-Jitsu Adulto',
+            turmaCategory: d.turmaCategory === 'Turma Juvenil' || d.turmaCategory === 'Turma Adulta' ? d.turmaCategory : undefined,
             isCheckedIn: false,
             focusTopic: d.title,
             confirmedAttendees: Array.isArray(d.confirmedAthletes)
@@ -535,9 +539,7 @@ export function subscribeToFirestoreCollections(callbacks: {
           });
         }
       });
-      if (items.length > 0) {
-        callbacks.onScheduleUpdate(items);
-      }
+      callbacks.onScheduleUpdate(items);
     },
     (err) => {
       try {
@@ -596,4 +598,74 @@ export function mergeRemoteAthletesIntoAccounts(
     }
   }
   return changed ? Array.from(byId.values()) : localAccounts;
+}
+
+
+// A confirmation has its own document, not a shared mutable attendee array.
+export interface TrainingCheckIn {
+  uid: string;
+  athleteId: string;
+  sessionId: string;
+  dateIso: string;
+  unit: AthleteProfile['unit'];
+  trainingClass: 'Adulta' | 'Juvenil';
+  confirmedAt: string;
+}
+
+export function subscribeTrainingCheckIns(
+  athlete: AthleteProfile,
+  onUpdate: (items: TrainingCheckIn[]) => void,
+  onError: (error: unknown) => void
+): Unsubscribe {
+  const db = getDb();
+  if (!db || !auth.currentUser || (athlete.trainingClass !== 'Adulta' && athlete.trainingClass !== 'Juvenil')) {
+    onError(new Error('Sessão de check-in indisponível.'));
+    return () => {};
+  }
+  return onSnapshot(query(collection(db, 'training_checkins'),
+    where('unit', '==', athlete.unit),
+    where('trainingClass', '==', athlete.trainingClass)),
+    { includeMetadataChanges: true },
+    snapshot => {
+      // Do not report an optimistic/offline write as a saved confirmation.
+      if (snapshot.metadata.fromCache) return;
+      const items: TrainingCheckIn[] = [];
+      snapshot.forEach(s => {
+        if (s.metadata.hasPendingWrites) return;
+        const d = s.data();
+        items.push({
+          uid: d.uid, athleteId: d.athleteId, sessionId: d.sessionId,
+          dateIso: d.dateIso, unit: d.unit, trainingClass: d.trainingClass,
+          confirmedAt: d.createdAt?.toDate?.().toISOString() || '',
+        });
+      });
+      onUpdate(items);
+    }, onError);
+}
+
+export async function saveTrainingCheckIn(athlete: AthleteProfile, session: TrainingClassSession, dateIso: string): Promise<TrainingCheckIn> {
+  const db = getDb();
+  const user = auth.currentUser;
+  if (!db || !user) throw new Error('Entre novamente na sua conta.');
+  requireVerifiedGoogle(user);
+  const trainingClass = athlete.trainingClass;
+  if ((trainingClass !== 'Adulta' && trainingClass !== 'Juvenil') ||
+      session.unit !== athlete.unit ||
+      getSessionTurmaCategory(session) !== ('Turma ' + trainingClass)) {
+    throw new Error('Este treino não pertence à sua turma e sede.');
+  }
+  const record = { uid: user.uid, athleteId: athlete.id, sessionId: session.id, dateIso, unit: athlete.unit, trainingClass } as const;
+  const ref = doc(db, 'training_checkins', user.uid + '_' + session.id + '_' + dateIso);
+  try {
+    await setDoc(ref, { ...record, createdAt: serverTimestamp() });
+  } catch (error) {
+    // Repeated clicks or a retry after a lost response cannot create another confirmation.
+    const existing = await getDocFromServer(ref).catch(() => null);
+    const d = existing?.data();
+    if (!existing?.exists() || !d || d.uid !== user.uid ||
+        d.sessionId !== session.id || d.dateIso !== dateIso ||
+        d.athleteId !== athlete.id || d.unit !== athlete.unit || d.trainingClass !== trainingClass) throw error;
+    return { ...record, confirmedAt: d.createdAt?.toDate?.().toISOString() || '' };
+  }
+  return { ...record, confirmedAt: new Date().toISOString() };
 }
