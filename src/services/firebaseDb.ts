@@ -189,7 +189,7 @@ export async function registerAuthenticatedAthlete(user: User, athlete: AthleteP
     id: user.uid, uid: user.uid, name: profile.name, handle: profile.handle,
     avatar: profile.avatar || '', belt: profile.belt, stripes: profile.stripes,
     unit: profile.unit, role: profile.role, bio: profile.bio || '',
-    isAdmin: profile.isAdmin, updatedAt,
+    isAdmin: Boolean(profile.isAdmin), updatedAt,
   });
   batch.set(doc(db, 'users_private', user.uid), {
     uid: user.uid, email: user.email, athleteId: user.uid, isGmailVerified: true, updatedAt,
@@ -241,7 +241,7 @@ export async function syncAthletePublicToFirestore(
         athleteId: athlete.id,
         isGmailVerified: Boolean(isGmailVerified),
         updatedAt: nowIso,
-      });
+      }, { merge: true });
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, privatePath);
     }

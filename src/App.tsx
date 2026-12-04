@@ -234,9 +234,10 @@ export default function App() {
               return Array.from(byId.values());
             }),
           });
-        }).catch(() => {
+        }).catch((err: unknown) => {
           if (attempt !== generation) return;
-          setAuthError('Não foi possível verificar o seu perfil no Firebase. Tente novamente.');
+          const code = typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
+          setAuthError(code.includes('permission-denied') ? 'O Firebase recusou o acesso ao perfil (permission-denied). A administração precisa verificar as regras publicadas no Firestore.' : 'Não foi possível verificar o seu perfil no Firebase. Tente novamente.');
           setAuthReady(true);
         });
       },

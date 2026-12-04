@@ -94,17 +94,31 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   const regBeltFacts = getOfficialIbjjfGraduationFacts(regBelt, regStripes);
 
-  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setRegAvatar(reader.result);
-        setCustomAvatarName(file.name);
-      }
-    };
-    reader.readAsDataURL(file);
+    setErrorMessage('');
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const factor = Math.min(1, 600 / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * factor));
+      canvas.height = Math.max(1, Math.round(img.height * factor));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Imagem indisponível.');
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL('image/jpeg', 0.8);
+      if (data.length > 850000) throw new Error('Imagem demasiado grande.');
+      setRegAvatar(data);
+      setCustomAvatarName(file.name);
+    } catch {
+      setErrorMessage('Não foi possível carregar esta foto. Escolha uma imagem JPG ou PNG, ou continue sem foto.');
+    } finally { URL.revokeObjectURL(url); }
   };
 
   const handleGoogleSignInClick = async () => {
@@ -126,9 +140,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       return;
     }
     const cleanName = regName.trim();
-    if (!cleanName) { setErrorMessage('Informe o seu nome completo.'); return; }
+    if (!cleanName || cleanName.length > 120) { setErrorMessage('Informe um nome completo de até 120 caracteres.'); return; }
     if (!regTrainingClass || !regAgeCategory) { setErrorMessage('Escolha a sua faixa etária e a turma em que realmente treina.'); return; }
-    const finalHandle = sanitizeHandle(regHandle, cleanName);
+    const finalHandle = sanitizeHandle(regHandle, cleanName).slice(0, 64);
+    if (regBio.trim().length > 600) { setErrorMessage('A biografia deve ter até 600 caracteres.'); return; }
+    if (regAvatar.length > 850000 && !existingAthlete) { setErrorMessage('A foto está muito grande. Troque a imagem ou remova a foto para concluir.'); return; }
     if (registeredAccounts.some(acc => acc.athlete.id !== existingAthlete?.id && acc.athlete.handle.toLowerCase() === finalHandle.toLowerCase())) {
       setErrorMessage('Este nome de utilizador já está registado. Escolha outro.');
       return;
@@ -144,8 +160,20 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         isGmailVerified: true,
       }, existingAthlete?.id || user.uid);
       await onRegisterAccount(account);
-    } catch {
-      setErrorMessage('Não foi possível guardar o cadastro no Firebase. Verifique a ligação e tente novamente.');
+    } catch (err) {
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
+      if (code.includes('permission-denied')) {
+        setErrorMessage('Cadastro bloqueado pelas permissões do Firebase (permission-denied). A administração precisa publicar as regras atualizadas do Firestore. Os seus dados continuam preenchidos.');
+      } else if (code.includes('unauthenticated')) {
+        setErrorMessage('A sessão Google expirou. Entre novamente com a sua conta.');
+      } else if (/unavailable|deadline-exceeded|network/.test(code)) {
+        setErrorMessage('Firebase temporariamente indisponível. Verifique a internet e tente novamente.');
+      } else if (code.includes('invalid-argument')) {
+        setErrorMessage('Algum dado do cadastro não foi aceito pelo Firebase. Revise a foto e os campos e tente novamente.');
+      } else {
+        setErrorMessage('Não foi possível concluir o cadastro' + (code ? ' (' + code + ')' : '') + '. Tente novamente ou contacte a administração.');
+      }
+      console.warn('Robur registration failed', code || 'unknown');
     } finally { setIsRegistering(false); }
   };
 
@@ -320,7 +348,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               )}
 
               {mode === 'register' && connected ? (
-                <form onSubmit={handleRegisterSubmit} className="space-y-4">
+                <form onSubmit={handleRegisterSubmit} noValidate className="space-y-4">
                   {/* STEP 1: Mandatory Sede Question at Account Creation ("assim que eu criar a conta pergunta qual sua sede") */}
                   <div className="rounded-lg bg-[#0B0B0B] border border-[#238852]/60 p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between">
@@ -467,6 +495,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       </label>
                       <input
                         id="reg-name"
+                        maxLength={120}
                         data-testid="input-reg-name"
                         type="text"
                         required
@@ -488,6 +517,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       </label>
                       <input
                         id="reg-handle"
+                        maxLength={64}
                         data-testid="input-reg-handle"
                         type="text"
                         value={regHandle}
@@ -613,6 +643,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     <input
                       id="reg-bio"
                       data-testid="input-reg-bio"
+                      maxLength={600}
                       type="text"
                       value={regBio}
                       onChange={(e) => setRegBio(e.target.value)}
@@ -621,6 +652,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     />
                   </div>
 
+                  {errorMessage && <div role="alert" aria-live="assertive" className="rounded-xl border border-red-500/50 bg-red-950/40 p-3 text-sm text-red-100">{errorMessage}</div>}
                   <button
                     type="submit"
                     disabled={isRegistering}
