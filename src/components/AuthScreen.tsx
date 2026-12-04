@@ -5,15 +5,20 @@ import {
   BeltColor,
   BeltStripes,
   RegisteredAthleteAccount,
+  TrainingClassChoice,
+  TrainingClassSession,
+  AgeCategory,
 } from '../types/robur';
 import {
   ADULT_BELTS,
+  getSessionTurmaCategory,
   createRegisteredAthleteAccount,
   getOfficialIbjjfGraduationFacts,
   isValidRealGmailAddress,
   JUVENILE_BELTS,
   sanitizeHandle,
 } from '../utils/socialLogic';
+import { INITIAL_TRAINING_SCHEDULE } from '../data/mockData';
 import { auth, googleSignIn, logoutGoogle } from '../services/gmailAuth';
 import { RoburLogo } from './RoburLogo';
 import { RoburOpeningSplashOverlay } from './RoburHeroOpening';
@@ -32,6 +37,8 @@ import {
 
 interface AuthScreenProps {
   registeredAccounts: RegisteredAthleteAccount[];
+  existingAthlete?: AthleteProfile | null;
+  trainingSessions?: TrainingClassSession[];
   onRegisterAccount: (
     account: RegisteredAthleteAccount,
     oauthAccessToken?: string | null
@@ -52,6 +59,8 @@ const UNIT_OPTIONS: AcademyUnit[] = [
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   registeredAccounts,
+  existingAthlete,
+  trainingSessions = INITIAL_TRAINING_SCHEDULE,
   onRegisterAccount,
   onCancelSwitch,
 }) => {
@@ -67,18 +76,23 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   });
 
   // Real Account Creation state — avatar starts empty ('') until user uploads their own real photo
-  const [regName, setRegName] = useState('');
-  const [regHandle, setRegHandle] = useState('');
+  const [regName, setRegName] = useState(existingAthlete?.name || '');
+  const [regHandle, setRegHandle] = useState(existingAthlete?.handle || '');
   const [regEmail, setRegEmail] = useState(auth.currentUser?.email || '');
-  const [regAvatar, setRegAvatar] = useState<string>('');
+  const [regAvatar, setRegAvatar] = useState<string>(existingAthlete?.avatar || '');
   const [customAvatarName, setCustomAvatarName] = useState<string | null>(null);
-  const [regUnit, setRegUnit] = useState<AcademyUnit>('Robur Portugal');
-  const [regBeltCategory, setRegBeltCategory] = useState<'juvenil' | 'adulto'>(
-    'adulto'
-  );
-  const [regBelt, setRegBelt] = useState<BeltColor>('Branca');
-  const [regStripes, setRegStripes] = useState<BeltStripes>(0);
-  const [regBio, setRegBio] = useState('');
+  const [regUnit, setRegUnit] = useState<AcademyUnit>(existingAthlete?.unit || 'Robur Portugal');
+  const [regTrainingClass, setRegTrainingClass] = useState<TrainingClassChoice | ''>(existingAthlete?.trainingClass || '');
+  const [regSession, setRegSession] = useState(existingAthlete?.preferredSessionId || '');
+  const [regAgeCategory, setRegAgeCategory] = useState<AgeCategory | ''>(existingAthlete?.ageCategory || '');
+  const [regBelt, setRegBelt] = useState<BeltColor>(existingAthlete?.belt || 'Branca');
+  const [regStripes, setRegStripes] = useState<BeltStripes>(existingAthlete?.stripes || 0);
+  const [regBio, setRegBio] = useState(existingAthlete?.bio || '');
+  const availableSessions = trainingSessions.filter(s => s.unit === regUnit &&
+    (regTrainingClass === 'Adulta' ? getSessionTurmaCategory(s) === 'Turma Adulta' :
+    regTrainingClass === 'Infantil' ? /infantil/i.test(s.title + ' ' + s.modality) :
+    regTrainingClass === 'Juvenil' ? /juvenil/i.test(s.title + ' ' + s.modality) && !/infantil/i.test(s.title + ' ' + s.modality) : false));
+  const changeUnit = (unit: AcademyUnit) => { if (existingAthlete) return; setRegUnit(unit); setRegSession(''); };
   const [errorMessage, setErrorMessage] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
   const [connected, setConnected] = useState(Boolean(auth.currentUser?.emailVerified));
@@ -124,8 +138,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
     const cleanName = regName.trim();
     if (!cleanName) { setErrorMessage('Informe o seu nome completo.'); return; }
+    if (!regTrainingClass || !regAgeCategory || !availableSessions.some(s => s.id === regSession)) { setErrorMessage('Escolha a sua faixa etária, a turma em que realmente treina e um horário disponível da sua sede.'); return; }
     const finalHandle = sanitizeHandle(regHandle, cleanName);
-    if (registeredAccounts.some(acc => acc.athlete.handle.toLowerCase() === finalHandle.toLowerCase())) {
+    if (registeredAccounts.some(acc => acc.athlete.id !== existingAthlete?.id && acc.athlete.handle.toLowerCase() === finalHandle.toLowerCase())) {
       setErrorMessage('Este nome de utilizador já está registado. Escolha outro.');
       return;
     }
@@ -134,10 +149,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     try {
       const account = createRegisteredAthleteAccount({
         name: cleanName, handle: finalHandle, email: user.email, unit: regUnit,
-        turmaCategory: regBeltCategory === 'juvenil' ? 'Turma Juvenil' : 'Turma Adulta',
+        trainingClass: regTrainingClass, preferredSessionId: regSession, ageCategory: regAgeCategory,
+        turmaCategory: regTrainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil',
         belt: regBelt, stripes: regStripes, bio: regBio.trim(), avatar: regAvatar,
         isGmailVerified: true,
-      }, user.uid);
+      }, existingAthlete?.id || user.uid);
       await onRegisterAccount(account);
     } catch {
       setErrorMessage('Não foi possível guardar o cadastro no Firebase. Verifique a ligação e tente novamente.');
@@ -334,7 +350,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => setRegUnit('Robur Portugal')}
+                        onClick={() => changeUnit('Robur Portugal')}
                         className={`p-3 rounded-md border text-left transition-all cursor-pointer flex items-start justify-between gap-2 ${
                           regUnit === 'Robur Portugal'
                             ? 'bg-[#238852]/20 border-[#238852] text-white shadow-[0_0_15px_rgba(35,136,82,0.3)]'
@@ -357,7 +373,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       <button
                         type="button"
                         onClick={() =>
-                          setRegUnit('Sede Vila Laura - Salvador')
+                          changeUnit('Sede Vila Laura - Salvador')
                         }
                         className={`p-3 rounded-md border text-left transition-all cursor-pointer flex items-start justify-between gap-2 ${
                           regUnit === 'Sede Vila Laura - Salvador'
@@ -384,7 +400,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       data-testid="select-reg-unit"
                       value={regUnit}
                       onChange={(e) =>
-                        setRegUnit(e.target.value as AcademyUnit)
+                        changeUnit(e.target.value as AcademyUnit)
                       }
                       aria-label="Qual é a sua Sede Oficial da Robur"
                       className="w-full rounded-md border border-white/15 bg-[#141414] px-3 py-2 text-xs text-white focus:border-[#238852] focus:outline-none"
@@ -506,49 +522,32 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     <button type="button" className="mt-2 text-xs underline text-neutral-300" onClick={() => logoutGoogle().catch(() => setErrorMessage('Não foi possível sair.'))}>Usar outra conta Google</button>
                   </div>
 
-                  {/* Category Switcher: Turma Juvenil vs Turma Adulta */}
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-1">
-                      <span className="block text-xs font-medium text-neutral-300">
-                        Qual é a Tua Turma &amp; Graduação Oficial IBJJF? *
-                      </span>
-                      <span className="text-[10px] text-emerald-400 font-semibold">
-                        O Check-in mostra apenas a tua turma
-                      </span>
+                  <section className="rounded-xl border border-emerald-500/40 bg-[#0B0B0B] p-4 space-y-4">
+                    <div><p className="text-[10px] uppercase tracking-widest font-bold text-emerald-300">Seu treinamento</p><h2 className="mt-1 text-lg font-bold text-white">Qual é a sua turma?</h2><p className="mt-1 text-xs text-neutral-300">Escolha a turma em que você realmente treina. Um atleta juvenil pode treinar na turma adulta, sem mudar de faixa.</p></div>
+                    <div className="grid grid-cols-3 gap-2" role="group" aria-label="Turma de treino">
+                      {(['Infantil','Juvenil','Adulta'] as const).map(group => (
+                        <button type="button" key={group} aria-pressed={regTrainingClass === group}
+                          onClick={() => { setRegTrainingClass(group); setRegSession(''); }}
+                          className={`min-h-[46px] rounded-lg border px-2 py-3 text-xs font-bold transition-colors ${regTrainingClass === group ? 'bg-[#238852] border-emerald-400 text-white' : 'bg-[#141414] border-white/15 text-neutral-300 hover:border-emerald-400'}`}>Turma {group}</button>
+                      ))}
                     </div>
-                    <div className="grid grid-cols-2 gap-2 bg-[#0B0B0B] p-1 rounded-md border border-white/15">
-                      <button
-                        type="button"
-                        data-testid="btn-cat-juvenil"
-                        onClick={() => {
-                          setRegBeltCategory('juvenil');
-                          setRegBelt('Verde');
-                        }}
-                        className={`py-1.5 px-2 rounded text-xs font-semibold transition-colors cursor-pointer ${
-                          regBeltCategory === 'juvenil'
-                            ? 'bg-[#238852] text-white'
-                            : 'text-neutral-400 hover:text-white'
-                        }`}
-                      >
-                        Turma Juvenil (4–15 anos)
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="btn-cat-adulto"
-                        onClick={() => {
-                          setRegBeltCategory('adulto');
-                          setRegBelt('Azul');
-                        }}
-                        className={`py-1.5 px-2 rounded text-xs font-semibold transition-colors cursor-pointer ${
-                          regBeltCategory === 'adulto'
-                            ? 'bg-[#238852] text-white'
-                            : 'text-neutral-400 hover:text-white'
-                        }`}
-                      >
-                        Turma Adulta (16+ &amp; Adulto)
-                      </button>
+                    <div><label htmlFor="reg-session" className="block text-xs font-semibold text-neutral-200 mb-2">Qual é o seu horário principal? *</label>
+                      <select id="reg-session" required value={regSession} onChange={e => setRegSession(e.target.value)} disabled={!regTrainingClass} className="w-full rounded-md bg-[#141414] border border-white/15 px-3 py-3 text-sm text-white">
+                        <option value="">Selecione os dias e horário</option>
+                        {availableSessions.map(s => <option key={s.id} value={s.id}>{s.title} · {s.dayOfWeek} · {s.timeRange}</option>)}
+                      </select>
+                      {regTrainingClass && availableSessions.length === 0 && <p className="mt-2 text-xs text-amber-300">Nenhum horário cadastrado para esta turma. Fale com a administração.</p>}
+                      <p className="mt-2 text-xs text-neutral-400">Horários da sede selecionada, em hora local. Você poderá consultar os outros treinos da sua turma.</p>
                     </div>
-                  </div>
+                    <div><label htmlFor="reg-age-category" className="block text-xs font-semibold text-neutral-200 mb-2">Qual é a sua faixa etária? *</label>
+                      <select id="reg-age-category" required value={regAgeCategory} onChange={e => setRegAgeCategory(e.target.value as AgeCategory)} className="w-full rounded-md bg-[#141414] border border-white/15 px-3 py-3 text-sm text-white">
+                        <option value="">Selecione sua faixa etária</option>
+                        <option value="Infantil/Juvenil (4 a 15 anos)">4 a 15 anos</option>
+                        <option value="Juvenil (16 a 17 anos)">16 a 17 anos</option>
+                        <option value="Adulto / Master (18+ anos)">18 anos ou mais</option>
+                      </select><p className="mt-2 text-xs text-neutral-400">Esta informação é privada e não limita a escolha da turma de treino.</p>
+                    </div>
+                  </section>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -567,10 +566,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         }
                         className="w-full rounded-md border border-white/15 bg-[#0B0B0B] px-3 py-2 text-xs sm:text-sm text-white focus:border-[#238852] focus:outline-none"
                       >
-                        {(regBeltCategory === 'juvenil'
-                          ? JUVENILE_BELTS
-                          : ADULT_BELTS
-                        ).map((b) => (
+                        {Array.from(new Set([...JUVENILE_BELTS, ...ADULT_BELTS])).map((b) => (
                           <option key={b} value={b}>
                             Faixa {b}
                           </option>

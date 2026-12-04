@@ -59,6 +59,9 @@ export interface AthleteProfile {
     | 'Atleta';
   ageCategory?: AgeCategory;
   turmaCategory?: TurmaGroupCategory;
+  /** Actual training group, independent of age or belt. Stored in private profile. */
+  trainingClass?: TrainingClassChoice;
+  preferredSessionId?: string;
   avatar: string; // Empty string '' if the user has not uploaded a real photo yet
   belt: BeltColor;
   stripes: BeltStripes;
@@ -202,6 +205,8 @@ export type TrainingModality =
   | 'Jiu-Jitsu Juvenil'
   | 'Jiu-Jitsu Adulto'
   | 'Aulas Privadas';
+
+export type TrainingClassChoice = 'Infantil' | 'Juvenil' | 'Adulta';
 
 export type TurmaGroupCategory = 'Turma Juvenil' | 'Turma Adulta';
 

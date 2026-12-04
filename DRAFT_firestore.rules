@@ -54,11 +54,14 @@ service cloud.firestore {
 
     function isValidUserPrivate(data) {
       return data.keys().hasAll(["uid", "email", "athleteId", "isGmailVerified", "updatedAt"]) &&
-        data.keys().hasOnly(["uid", "email", "athleteId", "isGmailVerified", "updatedAt"]) &&
+        data.keys().hasOnly(["uid", "email", "athleteId", "isGmailVerified", "updatedAt", "trainingClass", "preferredSessionId", "ageCategory"]) &&
         data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
         data.email is string && data.email.size() > 3 && data.email.size() <= 254 &&
         data.athleteId is string && data.athleteId.size() > 0 && data.athleteId.size() <= 128 &&
         data.isGmailVerified is bool &&
+        (!("trainingClass" in data) || data.trainingClass in ["Infantil", "Juvenil", "Adulta"]) &&
+        (!("preferredSessionId" in data) || (data.preferredSessionId is string && data.preferredSessionId.size() > 0 && data.preferredSessionId.size() <= 128)) &&
+        (!("ageCategory" in data) || data.ageCategory in ["Infantil/Juvenil (4 a 15 anos)", "Juvenil (16 a 17 anos)", "Adulto / Master (18+ anos)"]) &&
         data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
     }
 

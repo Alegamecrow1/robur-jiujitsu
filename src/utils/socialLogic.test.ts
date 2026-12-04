@@ -1056,3 +1056,12 @@ test('names, handles and unverified profile emails cannot grant administrator ri
   assert.equal(isPrimaryAdminIdentity(imposter), false);
   assert.equal(isAthleteAdmin(imposter), false);
 });
+
+
+test('juvenile belt athlete can select adult training independently of age', () => {
+  const account = createRegisteredAthleteAccount({ name: 'Atleta de teste', handle: 'atleta_teste', email: 'test@example.com', unit: 'Robur Portugal', belt: 'Verde', stripes: 2, trainingClass: 'Adulta', preferredSessionId: 'adult-slot', ageCategory: 'Infantil/Juvenil (4 a 15 anos)' });
+  assert.equal(account.athlete.turmaCategory, 'Turma Adulta');
+  assert.equal(account.athlete.belt, 'Verde');
+  assert.equal(account.athlete.ageCategory, 'Infantil/Juvenil (4 a 15 anos)');
+  assert.equal(account.athlete.preferredSessionId, 'adult-slot');
+});

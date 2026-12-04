@@ -126,9 +126,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       editBelt,
       isAthleteAdmin(athlete)
     );
-    const updatedTurma = isJuvenileBeltColor(editBelt)
-      ? 'Turma Juvenil'
-      : 'Turma Adulta';
+    const updatedTurma = getAthleteTurmaCategory(athlete);
 
     onUpdateProfile({
       ...athlete,
@@ -140,10 +138,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       stripes: editStripes,
       role: updatedRole,
       turmaCategory: updatedTurma,
-      ageCategory:
-        updatedTurma === 'Turma Juvenil'
-          ? 'Infantil/Juvenil (4 a 15 anos)'
-          : 'Adulto / Master (18+ anos)',
+      ageCategory: athlete.ageCategory,
     });
     setAnalyzedBelt(editBelt);
     setAnalyzedStripes(editStripes);
@@ -155,9 +150,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       analyzedBelt,
       isAthleteAdmin(athlete)
     );
-    const updatedTurma = isJuvenileBeltColor(analyzedBelt)
-      ? 'Turma Juvenil'
-      : 'Turma Adulta';
+    const updatedTurma = getAthleteTurmaCategory(athlete);
 
     onUpdateProfile({
       ...athlete,
@@ -165,10 +158,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       stripes: analyzedStripes,
       role: updatedRole,
       turmaCategory: updatedTurma,
-      ageCategory:
-        updatedTurma === 'Turma Juvenil'
-          ? 'Infantil/Juvenil (4 a 15 anos)'
-          : 'Adulto / Master (18+ anos)',
+      ageCategory: athlete.ageCategory,
     });
   };
 

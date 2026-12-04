@@ -158,7 +158,12 @@ export async function loadAuthenticatedAthlete(user: User): Promise<AthleteProfi
   return {
     id: profile.id, name: d.name, handle: d.handle, email: user.email || '',
     role: d.role || 'Atleta', avatar: d.avatar || '', belt: d.belt, stripes: d.stripes,
-    unit: d.unit, bio: d.bio || '', statusNoTatame: 'Pronto para o treino · Oss!',
+    unit: d.unit, bio: d.bio || '',
+    trainingClass: privateProfile.data()?.trainingClass,
+    preferredSessionId: privateProfile.data()?.preferredSessionId,
+    ageCategory: privateProfile.data()?.ageCategory,
+    turmaCategory: privateProfile.data()?.trainingClass === 'Adulta' ? 'Turma Adulta' : privateProfile.data()?.trainingClass ? 'Turma Juvenil' : undefined,
+    statusNoTatame: 'Pronto para o treino · Oss!',
     stats: { followersCount: 0, followingCount: 0 }, isOnline: true,
     isGmailVerified: true, ...privileges,
   };
@@ -168,7 +173,13 @@ export async function registerAuthenticatedAthlete(user: User, athlete: AthleteP
   const db = getDb();
   if (!db) throw new Error('Firebase indisponível.');
   const existing = await loadAuthenticatedAthlete(user);
-  if (existing) return existing;
+  if (!athlete.trainingClass || !athlete.preferredSessionId || !athlete.ageCategory) throw new Error('Complete os dados de treino.');
+  if (existing) {
+    if (existing.trainingClass && existing.preferredSessionId && existing.ageCategory) return existing;
+    const profile: AthleteProfile = { ...existing, trainingClass: athlete.trainingClass, preferredSessionId: athlete.preferredSessionId, ageCategory: athlete.ageCategory, turmaCategory: athlete.trainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil' };
+    await setDoc(doc(db, 'users_private', user.uid), { uid: user.uid, email: user.email, athleteId: existing.id, isGmailVerified: true, trainingClass: profile.trainingClass, preferredSessionId: profile.preferredSessionId, ageCategory: profile.ageCategory, updatedAt: new Date().toISOString() }, { merge: true });
+    return profile;
+  }
   const privileges = await verifiedPrivileges(user);
   const profile: AthleteProfile = { ...athlete, id: user.uid, email: user.email || '',
     isGmailVerified: true, gmailVerificationCode: undefined, ...privileges };
@@ -182,6 +193,7 @@ export async function registerAuthenticatedAthlete(user: User, athlete: AthleteP
   });
   batch.set(doc(db, 'users_private', user.uid), {
     uid: user.uid, email: user.email, athleteId: user.uid, isGmailVerified: true, updatedAt,
+    trainingClass: profile.trainingClass, preferredSessionId: profile.preferredSessionId, ageCategory: profile.ageCategory,
   });
   await batch.commit();
   return profile;

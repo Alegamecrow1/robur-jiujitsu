@@ -178,6 +178,9 @@ export function createRegisteredAthleteAccount(
     stripes: BeltStripes;
     bio?: string;
     turmaCategory?: TurmaGroupCategory;
+    trainingClass?: AthleteProfile['trainingClass'];
+    preferredSessionId?: string;
+    ageCategory?: AthleteProfile['ageCategory'];
     avatar?: string;
     roleOverride?: AthleteProfile['role'];
     isGmailVerified?: boolean;
@@ -194,11 +197,12 @@ export function createRegisteredAthleteAccount(
   const grantedAdmin = Boolean(input.isAdmin);
 
   const resolvedTurma: TurmaGroupCategory =
+    input.trainingClass ? (input.trainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil') :
     input.turmaCategory ||
     (isJuvenileBeltColor(input.belt) ? 'Turma Juvenil' : 'Turma Adulta');
 
   const defaultRole: AthleteProfile['role'] =
-    resolvedTurma === 'Turma Juvenil' && !grantedAdmin
+    (input.ageCategory ? !input.ageCategory.startsWith('Adulto') : resolvedTurma === 'Turma Juvenil') && !grantedAdmin
       ? 'Atleta Juvenil'
       : computeVisibleAthleteRole(input.belt, grantedAdmin);
 
@@ -211,11 +215,12 @@ export function createRegisteredAthleteAccount(
     handle: cleanHandle,
     email: cleanEmail,
     role: input.roleOverride || defaultRole,
-    ageCategory:
-      resolvedTurma === 'Turma Juvenil'
-        ? 'Infantil/Juvenil (4 a 15 anos)'
-        : 'Adulto / Master (18+ anos)',
+    ageCategory: input.ageCategory ?? (
+      isJuvenileBeltColor(input.belt) ? 'Infantil/Juvenil (4 a 15 anos)' : undefined
+    ),
     turmaCategory: resolvedTurma,
+    trainingClass: input.trainingClass,
+    preferredSessionId: input.preferredSessionId,
     // Only store a photo if the real user uploaded one; otherwise empty string ("se n tem conta n tem foto")
     avatar: input.avatar ? input.avatar.trim() : '',
     belt: input.belt,
@@ -1715,9 +1720,7 @@ export function adminUpdateAthleteAccount(
         : Boolean(acc.athlete.isAdmin);
       const nextRole: AthleteProfile['role'] =
         updates.role || computeVisibleAthleteRole(nextBelt, nextIsAdmin);
-      const nextTurma: TurmaGroupCategory = isJuvenileBeltColor(nextBelt)
-        ? 'Turma Juvenil'
-        : 'Turma Adulta';
+      const nextTurma = getAthleteTurmaCategory(acc.athlete);
 
       return {
         ...acc,
@@ -1730,10 +1733,7 @@ export function adminUpdateAthleteAccount(
           isAdmin: nextIsAdmin,
           role: nextRole,
           turmaCategory: nextTurma,
-          ageCategory:
-            nextTurma === 'Turma Juvenil'
-              ? 'Infantil/Juvenil (4 a 15 anos)'
-              : 'Adulto / Master (18+ anos)',
+          ageCategory: acc.athlete.ageCategory,
         },
       };
     }
