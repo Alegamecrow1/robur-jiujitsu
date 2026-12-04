@@ -42,6 +42,7 @@ export const RoburOpeningSplashOverlay: React.FC<{
         onError={onComplete}
         className="w-full h-full object-contain sm:object-cover"
       />
+      <button type="button" onClick={onComplete} className="robur-skip-intro" aria-label="Pular abertura">Pular abertura <span aria-hidden="true">→</span></button>
     </div>
   );
 };
@@ -67,7 +68,8 @@ export const RoburHeroOpening: React.FC<RoburHeroOpeningProps> = ({
   // Automatically show the video opening when the user enters the Feed
   const [showSplashModal, setShowSplashModal] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    return !window.location.search.includes('autostart=1');
+    try { if (window.location.search.includes('autostart=1') || window.sessionStorage.getItem('robur_feed_intro_seen')) return false; window.sessionStorage.setItem('robur_feed_intro_seen','1'); } catch { /* Storage unavailable */ }
+    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
 
   useEffect(() => {
@@ -78,7 +80,7 @@ export const RoburHeroOpening: React.FC<RoburHeroOpeningProps> = ({
     return (
       <section
         aria-label="Barra Compacta da Rede Social Robur Jiu Jitsu"
-        className="mx-auto w-full max-w-7xl px-4 pt-4"
+        className="robur-hero-compact mx-auto w-full max-w-7xl px-4 pt-4"
       >
         <div className="rounded-lg bg-[#141414] border border-[#238852]/60 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_0_20px_rgba(35,136,82,0.2)]">
           <div className="flex items-center gap-3">
@@ -123,7 +125,7 @@ export const RoburHeroOpening: React.FC<RoburHeroOpeningProps> = ({
   return (
     <section
       aria-label="Abertura Oficial da Rede Social Robur Jiu Jitsu"
-      className="mx-auto w-full max-w-7xl px-4 pt-5"
+      className="robur-hero mx-auto w-full max-w-7xl px-4 pt-5"
     >
       {/* Automatic Official Video Opening Splash when user enters */}
       {showSplashModal && (
@@ -133,8 +135,8 @@ export const RoburHeroOpening: React.FC<RoburHeroOpeningProps> = ({
       )}
 
       {/* Outer Double-Border Shield Frame with Official Robur Shield after opening animation */}
-      <div className="robur-animate-opening-entrance rounded-xl bg-[#141414] border border-white/30 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,0.9),0_0_35px_rgba(35,136,82,0.28)]">
-        <div className="relative rounded-lg border border-white/15 bg-[#0B0B0B] overflow-hidden">
+      <div className="robur-hero-card robur-animate-opening-entrance rounded-xl bg-[#141414] border border-white/30 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,0.9),0_0_35px_rgba(35,136,82,0.28)]">
+        <div className="robur-hero-inner relative rounded-lg border border-white/15 bg-[#0B0B0B] overflow-hidden">
           {/* Animated Emerald Social Aura Background */}
           <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(35,136,82,0.28),transparent_60%),radial-gradient(circle_at_bottom_left,rgba(22,91,54,0.22),transparent_55%)]" />
 

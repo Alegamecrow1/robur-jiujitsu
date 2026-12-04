@@ -145,7 +145,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#0B0B0B] text-[#F5F5F5] flex flex-col justify-between px-4 py-8 md:py-10">
+    <div className="robur-auth min-h-screen w-full bg-[#0B0B0B] text-[#F5F5F5] flex flex-col justify-between px-4 py-8 md:py-10">
       {showOpeningSplash && (
         <RoburOpeningSplashOverlay
           onComplete={() => setShowOpeningSplash(false)}
@@ -166,8 +166,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           )}
 
           <div className="space-y-3 max-w-md">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Apenas atletas reais. Confirmação por Gmail e Check-in da sua Sede.
+            <h1 className="robur-auth-title text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              Uma equipe. Uma evolução.
             </h1>
             <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
               Ao criar a sua conta com o seu{' '}
@@ -197,7 +197,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
 
         {/* Right Instagram-Style Sign Up / Login Card */}
-        <div className="lg:col-span-7 w-full max-w-lg mx-auto">
+        <div className="robur-auth-card lg:col-span-7 w-full max-w-lg mx-auto">
           <div className="rounded-lg bg-[#141414] border border-white/30 p-1 shadow-[0_20px_50px_rgba(0,0,0,0.85)]">
             <div className="rounded-md border border-white/15 bg-[#141414] p-5 sm:p-7">
               {/* Top Mode Switcher */}

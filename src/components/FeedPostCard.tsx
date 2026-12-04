@@ -125,7 +125,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
 
   return (
     <article
-      className="rounded-lg bg-[#141414] border border-white/15 overflow-hidden shadow-lg transition-colors hover:border-white/25"
+      className="robur-post rounded-lg bg-[#141414] border border-white/15 overflow-hidden shadow-lg transition-colors hover:border-white/25"
       data-testid={`post-card-${post.id}`}
     >
       {/* INSTAGRAM POST HEADER: Real Avatar/Monogram, @handle + Belt Tag, Location */}
@@ -194,7 +194,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
       {/* INSTAGRAM MEDIA VIEWPORT (Double-Tap to Like + Filter Support) */}
       <div
         onDoubleClick={handleDoubleTapLike}
-        className="relative aspect-[4/3] w-full bg-[#0B0B0B] overflow-hidden select-none cursor-pointer"
+        className="robur-post-media relative aspect-[4/3] w-full bg-[#0B0B0B] overflow-hidden select-none cursor-pointer"
       >
         {post.mediaType === 'video' && post.mediaUrl.startsWith('data:video') ? (
           <video

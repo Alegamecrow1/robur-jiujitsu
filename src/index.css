@@ -176,3 +176,51 @@
   scrollbar-width: none;
 }
 
+
+/* Robur premium visual system — UI only; Firebase behavior unchanged. */
+:root{
+  --robur-bg:#0c100e;--robur-panel:#141b17;--robur-panel-raised:#1b241e;--robur-edge:#2b3931;
+  --robur-accent:#238852;--robur-accent-light:#8ce1ac;--robur-text:#f2f5f1;--robur-muted:#afbbb2;
+  color-scheme:dark;
+}
+body{background:var(--robur-bg);color:var(--robur-text);font-family:'Plus Jakarta Sans',Arial,sans-serif}
+.robur-shell,.robur-auth{background:radial-gradient(ellipse at 48% -20%,#233c2b 0,transparent 45%),var(--robur-bg)!important}
+.robur-topbar{height:72px!important;background:rgba(12,16,14,.94)!important;border-color:var(--robur-edge)!important;gap:20px!important;padding-inline:clamp(16px,3vw,48px)!important}
+.robur-topbar>a{font-size:clamp(18px,2vw,27px);letter-spacing:-.04em}
+.robur-topbar button{border-radius:10px;min-height:40px}
+.robur-workspace{max-width:1440px!important;gap:24px!important;padding-top:24px!important}
+.robur-main{min-width:0}
+.robur-shell [class*="bg-[#141414]"],.robur-auth [class*="bg-[#141414]"]{background-color:var(--robur-panel)}
+.robur-shell [class*="border-white/15"],.robur-auth [class*="border-white/15"],.robur-shell [class*="border-white/25"],.robur-shell [class*="border-white/10"]{border-color:var(--robur-edge)}
+.robur-shell :is(main,aside)>div[class*="rounded-lg"],.robur-shell aside div[class*="rounded-lg"]{border-radius:18px;box-shadow:none}
+.robur-shell aside .sticky{top:96px}
+.robur-shell aside button{border-radius:11px}
+.robur-shell button:focus-visible,.robur-auth button:focus-visible,.robur-shell a:focus-visible,.robur-auth a:focus-visible{outline:2px solid #8ce1ac;outline-offset:3px}
+.robur-btn-glow{box-shadow:0 5px 15px #0003;transition:background-color .18s,transform .18s,box-shadow .18s}
+.robur-btn-glow:hover{box-shadow:0 5px 18px #23885235;transform:translateY(-1px)}
+.robur-btn-glow:active{transform:translateY(0)}
+.robur-avatar-online-glow{box-shadow:none;border-color:#60b980}
+.robur-dot-online-glow{box-shadow:0 0 0 3px #27ae6026}
+.robur-hero,.robur-hero-compact{max-width:1440px!important}
+.robur-hero-card{border:1px solid #3c5042!important;border-radius:24px!important;box-shadow:0 12px 40px #0003!important;padding:0!important;overflow:hidden}
+.robur-hero-inner{border:none!important;border-radius:23px!important;background:radial-gradient(ellipse at 10% 0,#34573e 0,transparent 55%),linear-gradient(125deg,#182a20,#101814 60%,#17261b)!important}
+.robur-hero-inner h1{font-size:clamp(27px,3vw,45px);letter-spacing:-.045em;line-height:1.08;max-width:18ch}
+.robur-hero-inner p{line-height:1.65}
+.robur-post{border-radius:19px!important;box-shadow:0 8px 24px #0002!important;border-color:#2b3931!important}
+.robur-post>div:first-child{padding:16px!important}
+.robur-post-media{aspect-ratio:4/3}
+.robur-post button{transition:background-color .16s,color .16s,transform .16s}
+.robur-post button:active{transform:scale(.96)}
+.robur-shell input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=range]),.robur-auth input:not([type=file]):not([type=checkbox]):not([type=radio]),.robur-shell textarea,.robur-auth textarea{border-radius:11px;line-height:1.5}
+.robur-shell input:focus,.robur-auth input:focus,.robur-shell textarea:focus,.robur-auth textarea:focus{outline:2px solid #64ba8266;outline-offset:1px}
+.robur-auth{position:relative;padding:clamp(20px,5vw,70px)!important}
+.robur-auth-title{font-size:clamp(35px,4.6vw,62px)!important;line-height:1.04;letter-spacing:-.055em;max-width:12ch}
+.robur-auth-card>div{border-radius:24px!important;border:1px solid #3b4b40!important;box-shadow:0 22px 60px #0005!important;padding:0!important}
+.robur-auth-card>div>div{border:0!important;border-radius:23px!important;padding:clamp(20px,4vw,36px)!important}
+.robur-auth-card .gsi-material-button{border-radius:12px;min-height:50px;font-size:14px}
+.robur-auth-card label{font-size:13px}
+.robur-auth-card input:not([type=file]):not([type=radio]):not([type=checkbox]){min-height:44px;font-size:14px}
+.robur-skip-intro{position:absolute;right:clamp(16px,4vw,42px);bottom:clamp(24px,5vw,48px);background:#101814e8;border:1px solid #ffffff55;border-radius:999px;padding:12px 20px;color:white;font-size:13px;cursor:pointer}
+@media(max-width:1023px){.robur-topbar{height:64px!important}.robur-workspace{max-width:720px!important;padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}.robur-hero,.robur-hero-compact{max-width:720px!important}.robur-mobile-nav{height:calc(68px + env(safe-area-inset-bottom))!important;padding-bottom:env(safe-area-inset-bottom);background:#101713f5!important;border-color:#34443a!important}.robur-mobile-nav button{min-height:48px}.robur-auth-title{max-width:18ch}}
+@media(max-width:480px){.robur-workspace{padding-inline:12px!important;gap:16px!important}.robur-hero,.robur-hero-compact{padding-inline:12px!important}.robur-hero-card{border-radius:19px!important}.robur-post{border-radius:15px!important}.robur-topbar{gap:8px!important;padding-inline:12px!important}.robur-topbar button{min-height:36px}.robur-shell input,.robur-auth input,.robur-shell textarea,.robur-auth textarea{font-size:16px}.robur-main{row-gap:16px}.robur-auth-card{max-width:100%}}
+@media(prefers-reduced-motion:reduce){.robur-animate-opening-float,.robur-animate-opening-entrance,.robur-animate-ring-pulse,.robur-animate-ring-rotate,.robur-heart-pulse,.robur-btn-glow{animation:none!important;transition:none!important;transform:none!important}}

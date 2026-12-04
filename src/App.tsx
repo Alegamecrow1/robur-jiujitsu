@@ -1001,9 +1001,9 @@ export default function App() {
     : null;
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-[#F5F5F5] flex flex-col">
+    <div className="robur-shell min-h-screen bg-[#0B0B0B] text-[#F5F5F5] flex flex-col">
       {/* Top Bar Contract: 3 Clean Zones separated by gap-8 (Pure Instagram Social Navigation) */}
-      <header className="sticky top-0 z-30 h-14 bg-[#0B0B0B]/95 backdrop-blur-md border-b border-white/15 px-4 lg:px-8 flex items-center justify-between gap-8">
+      <header className="robur-topbar sticky top-0 z-30 h-14 bg-[#0B0B0B]/95 backdrop-blur-md border-b border-white/15 px-4 lg:px-8 flex items-center justify-between gap-8">
         {/* Zone 1: Brand Title */}
         <a
           href="#feed"
@@ -1170,7 +1170,7 @@ export default function App() {
       />
 
       {/* Main Responsive Multi-Column Container */}
-      <div className="mx-auto w-full max-w-7xl flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 px-4 py-6 pb-24 lg:pb-10">
+      <div className="robur-workspace mx-auto w-full max-w-7xl flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 px-4 py-6 pb-24 lg:pb-10">
         {/* Left Sidebar (Instagram Desktop Navigation & Official Robur Shield Card) */}
         <aside
           aria-label="Menu Lateral da Rede Social"
@@ -1333,7 +1333,7 @@ export default function App() {
         </aside>
 
         {/* Center Main Content Area */}
-        <main className="lg:col-span-6 space-y-6">
+        <main className="robur-main lg:col-span-6 space-y-6">
           {activeTab === 'feed' && (
             <>
               {/* 24h Stories & Status no Tatame Bar */}
@@ -1759,7 +1759,7 @@ export default function App() {
       {/* Fixed Bottom Navigation Bar for Mobile (Instagram Mobile Layout with Dedicated Check-in Tab) */}
       <nav
         aria-label="Navegação Móvel Inferior"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-15 bg-[#0B0B0B]/95 backdrop-blur-md border-t border-white/15 grid grid-cols-6 items-center px-1.5"
+        className="robur-mobile-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 h-15 bg-[#0B0B0B]/95 backdrop-blur-md border-t border-white/15 grid grid-cols-6 items-center px-1.5"
       >
         <button
           type="button"
