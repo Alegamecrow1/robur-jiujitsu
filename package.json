@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/socialLogic.test.ts"
+    "test": "tsx --test src/utils/socialLogic.test.ts",
+    "restore-assets": "node scripts/restore-assets.mjs",
+    "prebuild": "npm run restore-assets",
+    "predev": "npm run restore-assets"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
