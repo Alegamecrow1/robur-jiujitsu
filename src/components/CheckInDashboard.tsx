@@ -13,11 +13,12 @@ interface Props {
   onRetry: () => void;
   onOpenHistory?: () => void;
   onConfirm: (sessionId: string, dateIso: string) => Promise<void>;
+  onCancel: (sessionId: string, dateIso: string) => Promise<void>;
   onInspectAthlete?: (id: string) => void;
   management?: React.ReactNode;
 }
 
-export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverrides, cloudStatus, cloudError, onRetry, onOpenHistory, onConfirm, onInspectAthlete, management }: Props) {
+export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverrides, cloudStatus, cloudError, onRetry, onOpenHistory, onConfirm, onCancel, onInspectAthlete, management }: Props) {
   const [now, setNow] = useState(() => getAcademyClock(athlete.unit));
   const [week, setWeek] = useState(0);
   const [date, setDate] = useState(() => formatLocalDateIso(getAcademyClock(athlete.unit)));
@@ -40,7 +41,8 @@ export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverri
   const forDate = (d: string) => filterSessionsForDate(scoped, athlete.unit, d, dateOverrides, turma);
   const daily = [...forDate(date)].sort((a, b) => parseSessionTimeRange(a.timeRange).startMinutes - parseSessionTimeRange(b.timeRange).startMinutes);
   const confirmedToday = daily.filter(s => isAthleteConfirmedInSession(s, athlete, date)).length;
-  const unscheduledConfirmed = scoped.filter(s=>!daily.some(d=>d.id===s.id) && isAthleteConfirmedInSession(s,athlete,date)).length;
+  const unscheduledSessions = scoped.filter(s=>!daily.some(d=>d.id===s.id) && isAthleteConfirmedInSession(s,athlete,date));
+  const unscheduledConfirmed=unscheduledSessions.length;
   const confirmedWeek = days.reduce((sum, day) => sum + forDate(day.dateIso).filter(s => isAthleteConfirmedInSession(s, athlete, day.dateIso)).length, 0);
   const selectedLabel = date.split('-').reverse().join('/');
   const goWeek = (n: number) => {
@@ -49,6 +51,7 @@ export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverri
     setDate(n === 0 ? today : next[0].dateIso);
     setFeedback(null);
   };
+  const [cancelTarget,setCancelTarget]=useState<{id:string;date:string;title:string}|null>(null);
   const confirm = async (session: TrainingClassSession) => {
     if (inFlight.current || cloudStatus !== 'ready') return;
     inFlight.current = true;
@@ -63,6 +66,22 @@ export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverri
       setFeedback({ ok: false, message: code.includes('permission-denied') ? 'O Firebase recusou a confirmação. A administração precisa publicar as regras atualizadas de check-in.' : 'Não foi possível salvar sua presença. Verifique a conexão e tente novamente.' });
     } finally { inFlight.current = false; setPending(''); }
   };
+
+  const cancel = async () => {
+    if(!cancelTarget||inFlight.current||cloudStatus!=='ready')return;
+    const target=cancelTarget;
+    inFlight.current=true;setPending(target.id+target.date);setFeedback(null);
+    try{
+      await onCancel(target.id,target.date);
+      setCancelTarget(null);
+      setFeedback({ok:true,message:'Check-in cancelado. Sua presença foi removida da lista e do histórico.'});
+    }catch(err){
+      const code=typeof err==='object'&&err!==null&&'code' in err?String(err.code):'';
+      setFeedback({ok:false,message:code.includes('permission-denied')?'O Firebase recusou o cancelamento. A administração deve publicar as novas regras.':'Não foi possível cancelar. Confira a conexão e tente novamente.'});
+      setCancelTarget(null);
+    }finally{inFlight.current=false;setPending('');}
+  };
+  const requestCancel=(session:TrainingClassSession)=>{if(!inFlight.current&&cloudStatus==='ready')setCancelTarget({id:session.id,date,title:session.title});};
 
   if (showManagement && management) return (
     <div className="space-y-4">
@@ -106,7 +125,7 @@ export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverri
       <button type="button" onClick={onRetry} className="rounded-lg bg-white/10 hover:bg-white/20 px-4 py-2 font-bold">Tentar novamente</button>
     </div>}
     {feedback && <div role={feedback.ok ? 'status' : 'alert'} className={'rounded-xl border p-4 text-sm flex items-center gap-2 ' + (feedback.ok ? 'bg-emerald-950/70 border-emerald-500/40 text-emerald-200 motion-safe:animate-[pulse_0.6s_ease-out]' : 'bg-rose-950/50 border-rose-500/40 text-rose-200')}>{feedback.ok && <CheckCircle2 size={20}/>}<span>{feedback.message}</span></div>}
-    {unscheduledConfirmed>0 && <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-sm text-amber-100">Existem {unscheduledConfirmed} confirmações gravadas para treinos fora da grade desta data. Não entram nos totais da agenda. Os registros originais permanecem no Firebase.</div>}
+    {unscheduledConfirmed>0 && <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-sm text-amber-100 space-y-2"><p>Existem {unscheduledConfirmed} confirmações fora da grade desta data. Você pode cancelar os registros incorretos.</p>{unscheduledSessions.map(s=><div key={s.id} className="flex items-center justify-between gap-2"><span>{s.title}</span><button type="button" disabled={!!pending||cloudStatus!=='ready'} onClick={()=>requestCancel(s)} className="rounded-lg border border-rose-500/50 px-3 py-2 text-xs text-rose-200 disabled:opacity-50">Cancelar check-in</button></div>)}</div>}
         {!daily.length && <div className="rounded-2xl border border-dashed border-white/15 bg-[#101310] py-12 px-5 text-center"><Calendar size={32} className="mx-auto text-neutral-500"/><h3 className="mt-3 font-bold">{dateOverrides[date]?.hasTraining === false ? 'Treino suspenso' : 'Sem treino nesta data'}</h3><p className="text-sm text-neutral-400 mt-2">Escolha outro dia para consultar os treinos da sua turma.</p></div>}
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">{daily.map(session => {
       const available = evaluateSessionCheckInAvailability(session, date, now, dateOverrides);
@@ -120,10 +139,12 @@ export function CheckInDashboard({ sessions, currentAthlete: athlete, dateOverri
         <button type="button" disabled={confirmed || !available.canCheckIn || !!pending || cloudStatus !== 'ready'} onClick={() => confirm(session)} className={'min-h-[48px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ' + (confirmed ? 'bg-emerald-950 border border-emerald-600 text-emerald-200' : available.canCheckIn && cloudStatus === 'ready' ? 'bg-[#238852] hover:bg-emerald-500 text-white disabled:opacity-60 active:scale-[0.98]' : 'bg-white/5 text-neutral-400 border border-white/10')}>
           {saving ? <><Loader2 size={18} className="animate-spin"/> Salvando...</> : confirmed ? <><CheckCircle2 size={18}/> Presença confirmada</> : !available.canCheckIn ? <><Lock size={16}/> Check-in encerrado</> : <><CalendarCheck size={18}/> Confirmar presença · Eu vou</>}
         </button>
+        {confirmed&&<button type="button" disabled={!!pending||cloudStatus!=='ready'} onClick={()=>requestCancel(session)} className="min-h-[44px] rounded-xl border border-rose-500/50 text-rose-300 font-bold text-sm hover:bg-rose-950/40 disabled:opacity-50">{saving?'Cancelando...':'Cancelar check-in'}</button>}
         <p className="text-[11px] text-neutral-400 text-center">{confirmed ? 'Registro salvo no Firebase' : available.canCheckIn ? 'Confirme até ' + available.endFormatted : available.reason}</p>
       </article>;
     })}</div>
     {management && <button type="button" onClick={() => setShowManagement(true)} className="w-full rounded-xl border border-white/15 bg-white/5 p-3 font-semibold text-sm flex items-center justify-center gap-2"><Settings size={17}/> Gerenciar grade de treinos</button>}
+    {cancelTarget&&<div className="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-4" role="presentation"><div role="dialog" aria-modal="true" aria-labelledby="cancel-checkin-title" className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#111511] p-5 space-y-4"><h3 id="cancel-checkin-title" className="text-xl font-bold">Cancelar check-in?</h3><p className="text-sm text-neutral-300">{cancelTarget.title} · {cancelTarget.date.split('-').reverse().join('/')}. Sua confirmação será retirada da lista de presenças e do histórico. Você poderá confirmar novamente se o treino ainda estiver aberto.</p><div className="grid grid-cols-2 gap-2"><button type="button" disabled={!!pending} onClick={()=>setCancelTarget(null)} className="rounded-xl border border-white/15 py-3 font-bold disabled:opacity-50">Manter</button><button type="button" disabled={!!pending||cloudStatus!=='ready'} onClick={cancel} className="rounded-xl bg-rose-700 py-3 font-bold disabled:opacity-50">{pending?'Cancelando…':'Sim, cancelar'}</button></div></div></div>}
     <BjjRoundTimer/>
   </section>;
 }

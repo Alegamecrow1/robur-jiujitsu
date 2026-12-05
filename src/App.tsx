@@ -82,6 +82,7 @@ import {
   syncFeedPostToFirestore,
   syncScheduleSessionToFirestore,
   saveTrainingCheckIn,
+  cancelTrainingCheckIn,
   subscribeTrainingCheckIns,
   type TrainingCheckIn,
   syncStoryToFirestore,
@@ -815,6 +816,14 @@ export default function App() {
     setCheckIns(prev => [...prev.filter(x => !(x.uid === item.uid && x.sessionId === item.sessionId && x.dateIso === item.dateIso)), item]);
   };
 
+  const handleCancelScheduleCheckIn = async (sessionId:string,dateIso:string):Promise<void> => {
+    const user=auth.currentUser;
+    if(!user)throw new Error('Entre novamente na sua conta.');
+    await cancelTrainingCheckIn(sessionId,dateIso);
+    if(auth.currentUser?.uid!==user.uid)return;
+    setCheckIns(prev=>prev.filter(x=>!(x.uid===user.uid&&x.sessionId===sessionId&&x.dateIso===dateIso)));
+  };
+
   // Only cloud-confirmed, dated records are displayed as current check-ins.
   const rosterProfiles = new Map(registeredAccounts.map(a => [a.athlete.id, a.athlete]));
   rosterProfiles.set(currentAthlete.id, currentAthlete);
@@ -1449,6 +1458,7 @@ export default function App() {
               onOpenHistory={() => setActiveTab('profile')}
               onRetry={() => setCheckInRetry(n => n + 1)}
               onConfirm={handleToggleScheduleCheckIn}
+              onCancel={handleCancelScheduleCheckIn}
               onInspectAthlete={handleInspectAthlete}
               management={isAthleteAdmin(currentAthlete) ? (
                 <TatameScheduleView

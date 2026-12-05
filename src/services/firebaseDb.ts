@@ -710,7 +710,7 @@ export function subscribeTrainingCheckIns(
       // Do not report an optimistic/offline write as a saved confirmation.
       // A cache-first snapshot is normal while the server connection starts.
       // The caller handles a prolonged connection delay separately.
-      if (snapshot.metadata.fromCache) return;
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
       const items: TrainingCheckIn[] = [];
       snapshot.forEach(s => {
         if (s.metadata.hasPendingWrites) return;
@@ -750,4 +750,14 @@ export async function saveTrainingCheckIn(athlete: AthleteProfile, session: Trai
     return { ...record, confirmedAt: d.createdAt?.toDate?.().toISOString() || '' };
   }
   return { ...record, confirmedAt: new Date().toISOString() };
+}
+
+/** Cancel only the signed-in athlete's own dated confirmation. */
+export async function cancelTrainingCheckIn(sessionId:string,dateIso:string):Promise<void>{
+  const db=getDb(),user=auth.currentUser;
+  if(!db||!user)throw new Error('Entre novamente na sua conta.');
+  requireVerifiedGoogle(user);
+  if(!/^[a-zA-Z0-9_-]{1,128}$/.test(sessionId)||!/^\d{4}-\d{2}-\d{2}$/.test(dateIso))throw new Error('Treino ou data inválida.');
+  // Deterministic UID key: never delete a teammate's confirmation.
+  await deleteDoc(doc(db,'training_checkins',user.uid+'_'+sessionId+'_'+dateIso));
 }
