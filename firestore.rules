@@ -267,7 +267,7 @@ service cloud.firestore {
         isValidAthletePublic(request.resource.data) &&
         request.resource.data.id == resource.data.id &&
         request.resource.data.uid == resource.data.uid &&
-        ((request.resource.data.belt == resource.data.belt && request.resource.data.stripes == resource.data.stripes) ||
+        (request.resource.data.belt == resource.data.belt ||
           (resource.data.uid != request.auth.uid && isGraduationReviewer(resource.data.unit) &&
             approvedGraduationFor(resource.data.uid,athleteId,request.resource.data))) &&
         (
@@ -277,7 +277,8 @@ service cloud.firestore {
             resource.data.uid == request.auth.uid &&
             request.resource.data.uid == resource.data.uid &&
             request.resource.data.unit == resource.data.unit &&
-            request.resource.data.get("isAdmin", false) == resource.data.get("isAdmin", false)
+            request.resource.data.get("isAdmin", false) == resource.data.get("isAdmin", false) &&
+            request.resource.data.role == resource.data.role
           )
         );
       allow delete: if isAdmin() && !targetIsPrincipal(resource.data.uid) && (isSuperAdmin() || !exists(/databases/$(database)/documents/admins/$(resource.data.uid)));
@@ -469,7 +470,7 @@ service cloud.firestore {
           d.status == "pending" && d.requestedAt == request.time &&
           d.belt is string && d.belt in ["Branca","Cinza e Branca","Cinza","Cinza e Preta","Amarela e Branca","Amarela","Amarela e Preta","Laranja e Branca","Laranja","Laranja e Preta","Verde e Branca","Verde","Verde e Preta","Azul","Roxa","Marrom","Preta"] &&
           d.stripes is int && d.stripes >= 0 && d.stripes <= 4 &&
-          (d.belt != p.belt || d.stripes != p.stripes);
+          d.belt != p.belt && d.stripes == 0;
       }
       function validReview(d) {
         let profile = getAfter(/databases/$(database)/documents/athletes_public/$(resource.data.athleteId)).data;
