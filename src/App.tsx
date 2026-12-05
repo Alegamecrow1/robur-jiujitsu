@@ -63,6 +63,7 @@ import { TatameScheduleView } from './components/TatameScheduleView';
 import { CheckInDashboard } from './components/CheckInDashboard';
 import { TrainingHistory } from './components/TrainingHistory';
 import { MasterPanel, GraduationHistory } from './components/MasterPanel';
+import {OwnGraduationRequest,GraduationApprovalQueue} from './components/GraduationRequests';
 import { RoburBlogView } from './components/RoburBlogView';
 import { DirectChatView } from './components/DirectChatView';
 import { ProfileView } from './components/ProfileView';
@@ -288,7 +289,12 @@ export default function App() {
           unsubFirestore = subscribeToFirestoreCollections({
             onPostsUpdate: (remotePosts) => {if(attempt===generation && auth.currentUser?.uid===user.uid) setPosts(remotePosts);},
             onStoriesUpdate: (remoteStories) => setStories(remoteStories),
-            onAthletesUpdate: (remoteAthletes) => setRegisteredAccounts(prev => mergeRemoteAthletesIntoAccounts(prev, remoteAthletes)),
+            onAthletesUpdate: (remoteAthletes) => {
+              if(attempt!==generation||auth.currentUser?.uid!==user.uid)return;
+              setRegisteredAccounts(prev=>mergeRemoteAthletesIntoAccounts(prev,remoteAthletes));
+              const remote=remoteAthletes.find(a=>a.id===profile?.id);
+              if(remote)loadAuthenticatedAthlete(user).then(fresh=>{if(fresh&&attempt===generation&&auth.currentUser?.uid===user.uid)setCurrentAthlete(prev=>prev?.id===fresh.id?{...prev,belt:fresh.belt,stripes:fresh.stripes,role:fresh.role,masterUnit:fresh.masterUnit,isAdmin:fresh.isAdmin,isPrimaryAdmin:fresh.isPrimaryAdmin}:prev)}).catch(()=>{});
+            },
             onScheduleUpdate: (remoteSessions) => setScheduleSessions(() => {
               const byId = new Map(INITIAL_TRAINING_SCHEDULE.map(s => [s.id, s]));
               for (const rs of remoteSessions) {
@@ -454,7 +460,7 @@ export default function App() {
   // Handlers for authenticated user
   const handleUpdateCurrentAthlete = (updated: AthleteProfile) => {
     if (updated.id !== currentAthlete.id) return;
-    if(currentAthlete.masterUnit&&!currentAthlete.isPrimaryAdmin&&(updated.belt!==currentAthlete.belt||updated.stripes!==currentAthlete.stripes))return;
+    if(updated.belt!==currentAthlete.belt||updated.stripes!==currentAthlete.stripes)return;
     if (updated.belt !== currentAthlete.belt && !beltsForBirthDate(currentAthlete.birthDate || '', getAcademyClock(currentAthlete.unit)).includes(updated.belt)) return;
     updated = { ...updated, trainingClass: currentAthlete.trainingClass, preferredSessionId: currentAthlete.preferredSessionId, turmaCategory: currentAthlete.turmaCategory, ageCategory: currentAthlete.ageCategory, birthDate: currentAthlete.birthDate, email: currentAthlete.email, isAdmin: currentAthlete.isAdmin, isPrimaryAdmin: currentAthlete.isPrimaryAdmin, masterUnit:currentAthlete.masterUnit, isGmailVerified: true };
     setCurrentAthlete(updated);
@@ -1413,12 +1419,13 @@ export default function App() {
 
           {activeTab === 'profile' && (currentAthlete.isPrimaryAdmin || currentAthlete.masterUnit) && <button type="button" onClick={()=>setMasterPanelOpen(v=>!v)} className="w-full rounded-xl border border-emerald-600 bg-emerald-950/40 p-4 text-left font-bold text-emerald-200">{masterPanelOpen?'Fechar painel':'Painel administrativo · Faixas-pretas'}</button>}
           {activeTab === 'profile' && masterPanelOpen && (currentAthlete.isPrimaryAdmin || currentAthlete.masterUnit) && <MasterPanel key={currentAthlete.id} athlete={currentAthlete} athletes={allCommunityAthletes} sessions={scheduleSessions} onInspect={handleInspectAthlete}/>}
+          {activeTab === 'profile' && (isAthleteAdmin(currentAthlete)||currentAthlete.masterUnit) && <GraduationApprovalQueue key={currentAthlete.id} athlete={currentAthlete} athletes={allCommunityAthletes}/>}
           {activeTab === 'profile' && (
             <ProfileView
               athlete={currentAthlete}
               allPosts={posts}
               trainingHistory={<TrainingHistory key={checkInScope} athlete={currentAthlete} uid={auth.currentUser?.uid || ''} records={checkIns} sessions={scheduleSessions} status={checkInStatus} onRetry={() => setCheckInRetry(n => n + 1)} onOpenCheckIn={() => setActiveTab('tatame')} />}
-              graduationHistory={<GraduationHistory athlete={currentAthlete}/>}
+              graduationHistory={<><OwnGraduationRequest key={currentAthlete.id} athlete={currentAthlete}/><GraduationHistory key={currentAthlete.id+'-'+currentAthlete.belt+'-'+currentAthlete.stripes} athlete={currentAthlete}/></>}
               onUpdateProfile={handleUpdateCurrentAthlete}
               onToggleLike={handleToggleLike}
               onToggleSave={handleToggleSave}

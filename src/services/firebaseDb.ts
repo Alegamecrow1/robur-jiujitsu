@@ -164,9 +164,8 @@ export async function loadAuthenticatedAthlete(user: User): Promise<AthleteProfi
   const d = profile.data();
   if (!d || d.uid !== user.uid) throw new Error('Perfil não autorizado.');
   const privileges = await verifiedPrivileges(user);
-  const principalBelt = privileges.isPrimaryAdmin && beltsForBirthDate(privateProfile.data()?.birthDate || '', getAcademyClock(d.unit)).includes('Preta');
-  if (privileges.isPrimaryAdmin && (d.name !== PRIMARY_ADMIN_NAME || !d.isAdmin || (principalBelt && d.belt !== 'Preta'))) {
-    const belt = principalBelt ? 'Preta' : d.belt;
+  if (privileges.isPrimaryAdmin && (d.name !== PRIMARY_ADMIN_NAME || !d.isAdmin)) {
+    const belt = d.belt;
     await setDoc(doc(db, 'athletes_public', profile.id), {name:PRIMARY_ADMIN_NAME, belt, role:computeVisibleAthleteRole(belt,true),isAdmin:true,updatedAt:new Date().toISOString()}, {merge:true});
     d.name=PRIMARY_ADMIN_NAME;d.belt=belt;d.role=computeVisibleAthleteRole(belt,true);d.isAdmin=true;
   }
@@ -195,8 +194,8 @@ export async function registerAuthenticatedAthlete(user: User, athlete: AthleteP
   if (existing) {
     if ((existing.trainingClass === 'Adulta' || existing.trainingClass === 'Juvenil') && existing.birthDate && existing.ageCategory) return existing;
     const trainingClass = existing.trainingClass === 'Adulta' || existing.trainingClass === 'Juvenil' ? existing.trainingClass : athlete.trainingClass;
-    const belt = existing.isPrimaryAdmin && beltsForBirthDate(birthDate,getAcademyClock(existing.unit)).includes('Preta') ? 'Preta' : athlete.belt;
-    const profile: AthleteProfile = { ...existing, trainingClass, birthDate, ageCategory, belt, role:computeVisibleAthleteRole(belt,Boolean(existing.isAdmin)), stripes: athlete.stripes, turmaCategory: trainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil' };
+    const belt = existing.belt;
+    const profile: AthleteProfile = { ...existing, trainingClass, birthDate, ageCategory, belt, role:computeVisibleAthleteRole(belt,Boolean(existing.isAdmin)), stripes: existing.stripes, turmaCategory: trainingClass === 'Adulta' ? 'Turma Adulta' : 'Turma Juvenil' };
     const updatedAt = new Date().toISOString();
     const batch = writeBatch(db);
     batch.set(doc(db, 'users_private', user.uid), { uid: user.uid, email: user.email, athleteId: existing.id, isGmailVerified: true, trainingClass: profile.trainingClass, birthDate, ageCategory, updatedAt }, { merge: true });
@@ -287,6 +286,7 @@ export async function saveAdministrativeAthleteUpdate(athleteId:string, updates:
   const targetPrimary=privateTarget.data()?.email?.toLowerCase()===PRIMARY_ADMIN_EMAIL;
   if(targetPrimary&&!privileges.isPrimaryAdmin)throw new Error('Administrador principal protegido.');
   if(targetPrimary&&updates.isAdmin===false)throw new Error('O administrador principal não pode perder o cargo.');
+  if(d.uid===user.uid&&((updates.belt!==undefined&&updates.belt!==d.belt)||(updates.stripes!==undefined&&updates.stripes!==d.stripes)))throw Error('Solicite a graduação e aguarde outro administrador.');
   const belt=updates.belt??d.belt;
   if(updates.belt!==undefined&&privateTarget.data()?.birthDate&&!beltsForBirthDate(privateTarget.data()?.birthDate,getAcademyClock(d.unit)).includes(belt))throw new Error('Faixa incompatível com a idade do atleta.');
   const grant=doc(db,'admins',d.uid);

@@ -131,7 +131,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    if (editBelt !== athlete.belt && !eligibleBelts.includes(editBelt)) return;
+    if (editBelt !== athlete.belt || editStripes !== athlete.stripes) return;
     const updatedRole = computeVisibleAthleteRole(
       editBelt,
       isAthleteAdmin(athlete)
@@ -297,7 +297,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 className="robur-btn-glow min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-md bg-[#238852] hover:bg-[#165B36] px-4 py-2 text-xs font-semibold text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Edit3 className="h-3.5 w-3.5" />
-                <span>{isEditing ? 'Fechar Edição' : 'Editar Perfil & Faixa'}</span>
+                <span>{isEditing ? 'Fechar Edição' : 'Editar Perfil'}</span>
               </button>
 
               <button
@@ -319,7 +319,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-white">
-                  Atualizar Perfil &amp; Faixa (Juvenil ou Adulto)
+                  Atualizar Perfil · graduação alterada por solicitação
                 </h3>
                 <span className="text-[11px] text-[#238852] font-semibold">
                   Sede definida no cadastro (Não pode ser alterada)
@@ -370,7 +370,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   </label>
                   <select
                     id="edit-athlete-belt"
-                    disabled={!!athlete.masterUnit&&!athlete.isPrimaryAdmin}
+                    disabled={true}
                     value={editBelt}
                     onChange={(e) => setEditBelt(e.target.value as BeltColor)}
                     className="w-full rounded bg-[#141414] border border-white/15 px-3 py-2 text-xs text-white focus:border-[#238852] focus:outline-none"
@@ -401,7 +401,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   </label>
                   <select
                     id="edit-athlete-stripes"
-                    disabled={!!athlete.masterUnit&&!athlete.isPrimaryAdmin}
+                    disabled={true}
                     value={editStripes}
                     onChange={(e) =>
                       setEditStripes(Number(e.target.value) as BeltStripes)

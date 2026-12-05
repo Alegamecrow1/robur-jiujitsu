@@ -35,6 +35,7 @@ export async function recordGraduation(a:AthleteProfile,belt:BeltColor,stripes:B
  const {db,user}=context();
  const ref=doc(db,'athletes_public',a.id),p=(await getDocFromServer(ref)).data();
  if(!p||p.unit!==a.unit)throw Error('Atleta não encontrado.');
+ if(p.uid===user.uid)throw Error('Solicite sua graduação e aguarde outro administrador.');
  const privateData=(await getDocFromServer(doc(db,'users_private',p.uid))).data();
  if(!beltsForBirthDate(privateData?.birthDate||'',getAcademyClock(a.unit)).includes(belt))throw Error('Faixa incompatível com a idade ou nascimento não cadastrado.');
  if(!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)||dateIso>formatLocalDateIso(getAcademyClock(a.unit)))throw Error('Data inválida.');
