@@ -38,7 +38,10 @@ jobs:
           $ico.Write([uint16]1); $ico.Write([uint16]32); $ico.Write([uint32]$png.Length); $ico.Write([uint32]22); $ico.Write($png)
           $ico.Close(); $mem.Dispose(); $g.Dispose(); $bmp.Dispose(); $original.Dispose()
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /reference:System.Windows.Forms.dll /win32icon:build-windows/Robur.ico /out:build-windows/Robur-Jiu-Jitsu.exe windows/Robur.cs
+          $source = (Resolve-Path 'windows/Robur.cs').Path
+          $iconPath = (Resolve-Path 'build-windows/Robur.ico').Path
+          $exePath = Join-Path (Get-Location).Path 'build-windows\Robur-Jiu-Jitsu.exe'
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /reference:System.Windows.Forms.dll "/win32icon:$iconPath" "/out:$exePath" $source
           if ($LASTEXITCODE -ne 0) { throw "C# compilation failed" }
           Copy-Item build-windows/Robur-Jiu-Jitsu.exe output-windows/
       - name: Build Windows installer
@@ -50,7 +53,7 @@ jobs:
             choco install innosetup --yes --no-progress
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup install failed" }
           }
-          & $iscc windows/Robur.iss
+          & $iscc (Resolve-Path 'windows/Robur.iss').Path
           if ($LASTEXITCODE -ne 0) { throw "Installer compilation failed" }
           foreach ($file in @('output-windows/Robur-Jiu-Jitsu.exe','output-windows/Robur-Windows-Setup.exe')) {
             if (!(Test-Path $file)) { throw "Missing $file" }
