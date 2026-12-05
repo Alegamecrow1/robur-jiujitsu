@@ -267,10 +267,10 @@ service cloud.firestore {
         isValidAthletePublic(request.resource.data) &&
         request.resource.data.id == resource.data.id &&
         request.resource.data.uid == resource.data.uid &&
-        (resource.data.uid != request.auth.uid ||
-          (request.resource.data.belt == resource.data.belt && request.resource.data.stripes == resource.data.stripes)) &&
+        ((request.resource.data.belt == resource.data.belt && request.resource.data.stripes == resource.data.stripes) ||
+          (resource.data.uid != request.auth.uid && isGraduationReviewer(resource.data.unit) &&
+            approvedGraduationFor(resource.data.uid,athleteId,request.resource.data))) &&
         (
-          (isMasterFor(resource.data.unit) && (isSuperAdmin() || !targetIsPrincipal(resource.data.uid)) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['belt','stripes','role','updatedAt'])) ||
           (isGraduationReviewer(resource.data.unit) && resource.data.uid != request.auth.uid && approvedGraduationFor(resource.data.uid,athleteId,request.resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['belt','stripes','role','updatedAt'])) ||
           (isAdmin() && (isSuperAdmin() || !targetIsPrincipal(resource.data.uid)) && (request.resource.data.get("isAdmin", false) == resource.data.get("isAdmin", false) || isSuperAdmin() || (request.resource.data.get("isAdmin", false) == true && existsAfter(/databases/$(database)/documents/admins/$(resource.data.uid))))) ||
           (
@@ -467,7 +467,7 @@ service cloud.firestore {
           d.keys().hasOnly(["uid","athleteId","unit","oldBelt","oldStripes","belt","stripes","status","requestedAt"]) &&
           d.uid == uid && p.uid == uid && d.unit == p.unit && d.oldBelt == p.belt && d.oldStripes == p.stripes &&
           d.status == "pending" && d.requestedAt == request.time &&
-          d.belt is string && d.belt in ["Branca","Cinza e Branca","Cinza","Cinza e Preta","Amarela e Branca","Amarela","Amarela e Preta","Laranja e Branca","Laranja","Laranja e Preta","Verde e Branca","Verde","Verde e Preta","Azul","Roxa","Marrom","Preta","Vermelha e Preta","Vermelha e Branca","Vermelha"] &&
+          d.belt is string && d.belt in ["Branca","Cinza e Branca","Cinza","Cinza e Preta","Amarela e Branca","Amarela","Amarela e Preta","Laranja e Branca","Laranja","Laranja e Preta","Verde e Branca","Verde","Verde e Preta","Azul","Roxa","Marrom","Preta"] &&
           d.stripes is int && d.stripes >= 0 && d.stripes <= 4 &&
           (d.belt != p.belt || d.stripes != p.stripes);
       }
@@ -493,6 +493,9 @@ service cloud.firestore {
       allow create: if isGraduationReviewer(request.resource.data.unit) && request.resource.data.uid != request.auth.uid &&
         request.resource.data.keys().hasOnly(["uid","athleteId","unit","belt","stripes","dateIso","verifiedBy","createdAt"]) &&
         request.resource.data.verifiedBy == request.auth.uid && request.resource.data.createdAt == request.time &&
+        getAfter(/databases/$(database)/documents/graduation_requests/$(request.resource.data.uid)).data.graduationId == eventId &&
+        getAfter(/databases/$(database)/documents/graduation_requests/$(request.resource.data.uid)).data.status == "approved" &&
+        getAfter(/databases/$(database)/documents/graduation_requests/$(request.resource.data.uid)).data.reviewedAt == request.time &&
         request.resource.data.dateIso is string && request.resource.data.dateIso.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") &&
         request.resource.data.belt is string && request.resource.data.belt.size() <= 40 &&
         request.resource.data.stripes is int && request.resource.data.stripes >= 0 && request.resource.data.stripes <= 4 &&

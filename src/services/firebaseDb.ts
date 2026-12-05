@@ -286,7 +286,7 @@ export async function saveAdministrativeAthleteUpdate(athleteId:string, updates:
   const targetPrimary=privateTarget.data()?.email?.toLowerCase()===PRIMARY_ADMIN_EMAIL;
   if(targetPrimary&&!privileges.isPrimaryAdmin)throw new Error('Administrador principal protegido.');
   if(targetPrimary&&updates.isAdmin===false)throw new Error('O administrador principal não pode perder o cargo.');
-  if(d.uid===user.uid&&((updates.belt!==undefined&&updates.belt!==d.belt)||(updates.stripes!==undefined&&updates.stripes!==d.stripes)))throw Error('Solicite a graduação e aguarde outro administrador.');
+  if((updates.belt!==undefined&&updates.belt!==d.belt)||(updates.stripes!==undefined&&updates.stripes!==d.stripes))throw Error('A mudança de graduação deve ser aprovada na fila de solicitações.');
   const belt=updates.belt??d.belt;
   if(updates.belt!==undefined&&privateTarget.data()?.birthDate&&!beltsForBirthDate(privateTarget.data()?.birthDate,getAcademyClock(d.unit)).includes(belt))throw new Error('Faixa incompatível com a idade do atleta.');
   const grant=doc(db,'admins',d.uid);

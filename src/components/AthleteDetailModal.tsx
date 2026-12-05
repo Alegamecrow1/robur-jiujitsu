@@ -177,16 +177,17 @@ export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
 
               {viewerCanModifyTarget ? (
                 <>
-                  {/* Change Belt, Stripes, and Sede */}
+                  <p className="text-xs text-neutral-300">Mudanças de faixa e graus devem ser aprovadas em Perfil → Aprovações de graduação.</p>
+                  {/* Graduation is read-only here. */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
                       <label
                         htmlFor={`modal-belt-${athlete.id}`}
                         className="block text-[10px] font-semibold uppercase tracking-wider text-neutral-400 mb-1"
                       >
-                        Mudar Faixa
+                        Faixa atual
                       </label>
-                      <select disabled={busy}
+                      <select disabled
                         id={`modal-belt-${athlete.id}`}
                         aria-label={`Mudar faixa de ${athlete.name}`}
                         value={athlete.belt}
@@ -209,9 +210,9 @@ export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
                         htmlFor={`modal-stripes-${athlete.id}`}
                         className="block text-[10px] font-semibold uppercase tracking-wider text-neutral-400 mb-1"
                       >
-                        Mudar Graus (0-4)
+                        Graus atuais (0-4)
                       </label>
-                      <select disabled={busy}
+                      <select disabled
                         id={`modal-stripes-${athlete.id}`}
                         aria-label={`Mudar graus de ${athlete.name}`}
                         value={athlete.stripes}

@@ -292,7 +292,7 @@ export default function App() {
             onAthletesUpdate: (remoteAthletes) => {
               if(attempt!==generation||auth.currentUser?.uid!==user.uid)return;
               setRegisteredAccounts(prev=>mergeRemoteAthletesIntoAccounts(prev,remoteAthletes));
-              const remote=remoteAthletes.find(a=>a.id===profile?.id);
+              const remote=remoteAthletes.find(a=>a.id===profile?.id||a.id===user.uid);
               if(remote)loadAuthenticatedAthlete(user).then(fresh=>{if(fresh&&attempt===generation&&auth.currentUser?.uid===user.uid)setCurrentAthlete(prev=>prev?.id===fresh.id?{...prev,belt:fresh.belt,stripes:fresh.stripes,role:fresh.role,masterUnit:fresh.masterUnit,isAdmin:fresh.isAdmin,isPrimaryAdmin:fresh.isPrimaryAdmin}:prev)}).catch(()=>{});
             },
             onScheduleUpdate: (remoteSessions) => setScheduleSessions(() => {

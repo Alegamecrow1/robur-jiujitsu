@@ -31,18 +31,4 @@ export async function validateAttendance(r:VerifiedAttendance,valid:boolean){
  if(r.dateIso>formatLocalDateIso(getAcademyClock(r.unit)))throw Error('Não valide treinos futuros.');
  await setDoc(ref,{uid:r.uid,athleteId:r.athleteId,unit:r.unit,sessionId:r.sessionId,dateIso:r.dateIso,trainingClass:r.trainingClass,verifiedBy:user.uid,verifiedAt:serverTimestamp()});
 }
-export async function recordGraduation(a:AthleteProfile,belt:BeltColor,stripes:BeltStripes,dateIso:string){
- const {db,user}=context();
- const ref=doc(db,'athletes_public',a.id),p=(await getDocFromServer(ref)).data();
- if(!p||p.unit!==a.unit)throw Error('Atleta não encontrado.');
- if(p.uid===user.uid)throw Error('Solicite sua graduação e aguarde outro administrador.');
- const privateData=(await getDocFromServer(doc(db,'users_private',p.uid))).data();
- if(!beltsForBirthDate(privateData?.birthDate||'',getAcademyClock(a.unit)).includes(belt))throw Error('Faixa incompatível com a idade ou nascimento não cadastrado.');
- if(!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)||dateIso>formatLocalDateIso(getAcademyClock(a.unit)))throw Error('Data inválida.');
- const batch=writeBatch(db);batch.update(ref,{belt,stripes,updatedAt:new Date().toISOString()});
- const event=doc(collection(db,'graduation_history'));
- batch.set(event,{uid:p.uid,athleteId:a.id,unit:a.unit,belt,stripes,dateIso,verifiedBy:user.uid,createdAt:serverTimestamp()});
- if(belt==='Preta'&&p.uid!==user.uid)batch.set(doc(db,'masters',p.uid),{uid:p.uid,athleteId:a.id,unit:a.unit,graduationId:event.id});
- await batch.commit();
-}
 export async function ownGraduations(){const {db,user}=context();const snap=await getDocsFromServer(query(collection(db,'graduation_history'),where('uid','==',user.uid)));return snap.docs.map(d=>({...d.data(),id:d.id}) as Graduation).sort((a,b)=>b.dateIso.localeCompare(a.dateIso));}
