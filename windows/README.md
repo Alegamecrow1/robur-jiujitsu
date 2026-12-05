@@ -1,0 +1,2 @@
+# Robur Jiu-Jitsu para Windows
+Instalador EXE de distribuição direta e versão portátil, ambos com o escudo oficial. Abre o site HTTPS em janela de aplicativo do Microsoft Edge ou Google Chrome (navegador padrão como alternativa). Mantém contas e dados no Firebase; internet e navegador instalado são necessários. Não é um aplicativo nativo offline. O executável e instalador não possuem certificado Authenticode comercial. O Windows pode exibir aviso de editor desconhecido. Não altere configurações gerais de segurança.
