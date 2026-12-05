@@ -70,6 +70,7 @@ import { AthleteDetailModal } from './components/AthleteDetailModal';
 import { RoburPortugalAcademyView } from './components/RoburPortugalAcademyView';
 import { RoburHeroOpening, RoburOpeningSplashOverlay } from './components/RoburHeroOpening';
 import { auth, initAuth, logoutGoogle } from './services/gmailAuth';
+import {subscribeSocial,emptySocial,socialEvent,saveBookmark,sendDirect,enrichPosts,enrichStories,directConversations,socialNotifications,type SocialState} from './services/socialDb';
 import {
   deleteAthletePublicFromFirestore,
   saveAdministrativeAthleteUpdate,
@@ -195,13 +196,19 @@ export default function App() {
     loadFromStorage(STORAGE_KEYS.FOLLOWED_IDS, [])
   );
 
-  const [stories, setStories] = useState<StoryItem[]>(() =>
-    loadFromStorage(STORAGE_KEYS.STORIES, [])
-  );
-  const [posts, setPosts] = useState<FeedPost[]>([]);
-  const [conversations, setConversations] = useState<ChatConversation[]>(() =>
-    loadFromStorage(STORAGE_KEYS.CHATS, [])
-  );
+  const [rawStories,setStories]=useState<StoryItem[]>([]);
+  const [rawPosts,setPosts]=useState<FeedPost[]>([]);
+  const [draftConversations,setConversations]=useState<ChatConversation[]>([]);
+  const [social,setSocial]=useState<SocialState>(emptySocial);
+  const [socialError,setSocialError]=useState('');
+  const [storyClock,setStoryClock]=useState(Date.now());
+  const socialAthletes=registeredAccounts.map(a=>a.athlete);
+  const uid=auth.currentUser?.uid||'';
+  const posts=enrichPosts(rawPosts,social,uid,socialAthletes);
+  const stories=enrichStories(rawStories,social,uid,socialAthletes,storyClock);
+  const conversations=directConversations(social,uid,socialAthletes,draftConversations);
+  useEffect(()=>{const t=window.setInterval(()=>setStoryClock(Date.now()),30000);return()=>window.clearInterval(t)},[]);
+  useEffect(()=>{setSocial(emptySocial);setSocialError('');if(!currentAthlete||!uid)return;let active=true;const stop=subscribeSocial(part=>{if(active)setSocial(s=>({...s,...part}))},()=>{if(active)setSocialError('Interações e mensagens: confira as regras do Firebase e sua conexão.');});return()=>{active=false;stop()}},[currentAthlete?.id,uid]);
   const [activeConversationId, setActiveConversationId] = useState<string>('');
   const [scheduleSessions, setScheduleSessions] = useState<TrainingClassSession[]>(INITIAL_TRAINING_SCHEDULE);
   const [checkIns, setCheckIns] = useState<TrainingCheckIn[]>([]);
@@ -238,9 +245,8 @@ export default function App() {
   const [dateOverrides, setDateOverrides] = useState<
     Record<string, CalendarDateTrainingOverride>
   >(() => loadFromStorage(STORAGE_KEYS.DATE_OVERRIDES, {}));
-  const [notifications, setNotifications] = useState<ActivityNotification[]>(() =>
-    loadFromStorage(STORAGE_KEYS.NOTIFICATIONS, [])
-  );
+  const [localNotifications,setNotifications]=useState<ActivityNotification[]>([]);
+  const notifications=[...socialNotifications(social,uid,posts,stories,socialAthletes),...localNotifications].slice(0,30);
 
   // Remove obsolete credential/profile caches, including old versioned keys.
   useEffect(() => {
@@ -330,21 +336,9 @@ export default function App() {
 
   // Posts are loaded from Firestore after login, never from an account-agnostic local cache.
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.STORIES, JSON.stringify(stories));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [stories]);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(conversations));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [conversations]);
+
+
 
   useEffect(() => {
     try {
@@ -368,16 +362,7 @@ export default function App() {
     }
   }, [dateOverrides]);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.NOTIFICATIONS,
-        JSON.stringify(notifications)
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [notifications]);
+
 
   // Ensure every real registered athlete has a Direct conversation entry when logged in
   useEffect(() => {
@@ -532,28 +517,9 @@ export default function App() {
     }
   };
 
-  const handleToggleLike = (postId: string) => {
-    setPosts((prev) => togglePostLike(prev, postId, currentAthlete.handle));
-    const targetPost = posts.find((p) => p.id === postId);
-    if (targetPost && !targetPost.isLiked) {
-      pushActivity(
-        currentAthlete,
-        `curtiu a publicação de @${targetPost.athleteHandle}.`
-      );
-    }
-  };
-
-  const handleReactToPost = (postId: string, emoji: keyof PostReactions) => {
-    setPosts((prev) => addReactionToPost(prev, postId, emoji));
-    const targetPost = posts.find((p) => p.id === postId);
-    if (targetPost) {
-      pushActivity(
-        currentAthlete,
-        `reagiu à publicação de @${targetPost.athleteHandle}.`
-      );
-    }
-  };
-
+  const runSocial=async(fn:()=>Promise<void>)=>{try{await fn();setSocialError('')}catch{setSocialError('Não foi possível salvar no Firebase. Verifique a conexão e as regras.');}};
+  const handleToggleLike=(id:string)=>{const p=posts.find(x=>x.id===id);if(p)void runSocial(()=>socialEvent(currentAthlete,id,'like','',p.isLiked));};
+  const handleReactToPost=(id:string,emoji:keyof PostReactions)=>{void runSocial(()=>socialEvent(currentAthlete,id,'reaction',emoji));};
   const handleDeletePost = async (postId: string) => {
     const post = posts.find(p => p.id === postId);
     if (!post || !auth.currentUser || (post.athleteId !== currentAthlete.id && !isAthleteAdmin(currentAthlete))) return;
@@ -561,20 +527,8 @@ export default function App() {
     catch { window.alert('Não foi possível excluir a publicação. Verifique as suas permissões.'); }
   };
 
-  const handleToggleSave = (postId: string) => {
-    setPosts((prev) => togglePostSave(prev, postId));
-  };
-
-  const handleAddComment = (postId: string, commentText: string) => {
-    setPosts((prev) => addCommentToPost(prev, postId, currentAthlete, commentText));
-    const targetPost = posts.find((p) => p.id === postId);
-    if (targetPost) {
-      pushActivity(
-        currentAthlete,
-        `comentou na publicação de @${targetPost.athleteHandle}: "${commentText.slice(0, 40)}"`
-      );
-    }
-  };
+  const handleToggleSave=(id:string)=>{const p=posts.find(x=>x.id===id);if(p)void runSocial(()=>saveBookmark(id,!p.isSaved));};
+  const handleAddComment=(id:string,text:string)=>{if(text.trim()&&text.length<=1000)void runSocial(()=>socialEvent(currentAthlete,id,'comment',text.trim()));};
 
   const handleUpdateMatStatus = (newStatus: string) => {
     handleUpdateCurrentAthlete({
@@ -583,7 +537,7 @@ export default function App() {
     });
   };
 
-  const handlePublishStory = (
+  const handlePublishStory = async (
     storyInput: Omit<StoryItem, 'id' | 'timestamp' | 'viewed'>
   ) => {
     const newStory: StoryItem = {
@@ -596,7 +550,8 @@ export default function App() {
       isLiked: false,
       likedByHandles: [],
     };
-    setStories((prev) => [newStory, ...prev]);
+    const saved=await syncStoryToFirestore(newStory);
+    setStories(prev=>[saved,...prev.filter(s=>s.id!==saved.id)]);
     pushActivity(
       currentAthlete,
       `publicou um novo Story 24h (${newStory.matStatusTag || newStory.unit}).`
@@ -638,31 +593,9 @@ export default function App() {
     });
   };
 
-  const handleMarkStoryViewed = (storyId: string) => {
-    setStories((prev) => markStoryViewed(prev, storyId, currentAthlete.handle));
-  };
-
-  const handleToggleStoryLike = (storyId: string) => {
-    setStories((prev) => toggleStoryLike(prev, storyId, currentAthlete.handle));
-    const target = stories.find((s) => s.id === storyId);
-    if (target && !target.isLiked) {
-      pushActivity(
-        currentAthlete,
-        `curtiu o Story 24h de @${target.athleteHandle}.`
-      );
-    }
-  };
-
-  const handleVoteStoryPoll = (storyId: string, choice: 'A' | 'B') => {
-    setStories((prev) => voteStoryPoll(prev, storyId, choice));
-    const target = stories.find((s) => s.id === storyId);
-    if (target) {
-      pushActivity(
-        currentAthlete,
-        `votou na enquete do Story de @${target.athleteHandle}.`
-      );
-    }
-  };
+  const handleMarkStoryViewed=(id:string)=>{if(!stories.find(s=>s.id===id)?.viewed)void runSocial(()=>socialEvent(currentAthlete,id,'story_view'));};
+  const handleToggleStoryLike=(id:string)=>{const s=stories.find(x=>x.id===id);if(s)void runSocial(()=>socialEvent(currentAthlete,id,'story_like','',Boolean(s.isLiked)));};
+  const handleVoteStoryPoll=(id:string,choice:'A'|'B')=>{void runSocial(()=>socialEvent(currentAthlete,id,'story_vote',choice));};
 
   const handleDeleteStory = async (storyId: string) => {
     const story = stories.find(s => s.id === storyId);
@@ -706,10 +639,7 @@ export default function App() {
         viewed: false,
         matStatusTag: currentAthlete.statusNoTatame,
       };
-      setStories((prev) => [newStory, ...prev]);
-      if (auth.currentUser) {
-        syncStoryToFirestore(newStory).catch(() => {});
-      }
+      try{const savedStory=await syncStoryToFirestore(newStory);setStories(prev=>[savedStory,...prev.filter(s=>s.id!==savedStory.id)]);}catch{setSocialError('Publicação salva, mas o story não pôde ser enviado.');}
     }
 
     pushActivity(
@@ -721,25 +651,8 @@ export default function App() {
     setActiveTab('feed');
   };
 
-  const handleSendMessage = (conversationId: string, text: string) => {
-    setConversations((prev) =>
-      appendChatMessage(prev, conversationId, currentAthlete.id, text)
-    );
-  };
-
-  const handleReplyToStory = (story: StoryItem, messageText: string) => {
-    const matchingConv = conversations.find(
-      (c) =>
-        c.participant.id === story.athleteId ||
-        c.participant.handle === story.athleteHandle
-    );
-    if (matchingConv) {
-      handleSendMessage(
-        matchingConv.id,
-        `[Story: ${story.matStatusTag || 'Treino'}] ${messageText}`
-      );
-    }
-  };
+  const handleSendMessage=async(conversationId:string,text:string)=>{const conv=conversations.find(c=>c.id===conversationId);if(!conv)throw Error('Conversa não encontrada.');await sendDirect(currentAthlete,conv.participant,text);};
+  const handleReplyToStory=(story:StoryItem,text:string)=>{const target=allCommunityAthletes.find(a=>a.id===story.athleteId);if(target&&target.id!==currentAthlete.id)void runSocial(()=>sendDirect(currentAthlete,target,'[Story] '+text));};
 
   const handleJumpToDirectWithAuthor = (athleteId: string) => {
     if (athleteId === currentAthlete.id) {
@@ -1360,6 +1273,7 @@ export default function App() {
 
         {/* Center Main Content Area */}
         <main className={`robur-main ${activeTab === 'feed' ? 'lg:col-span-9 robur-feed-main' : 'lg:col-span-6'} space-y-6`}>
+          {socialError&&<div role="alert" className="rounded-lg border border-rose-500/40 p-3 text-rose-300 text-sm">{socialError}</div>}
           {activeTab === 'feed' && (
             <div className="robur-feed-stream mx-auto w-full max-w-[540px] space-y-4">
               {/* 24h Stories & Status no Tatame Bar */}

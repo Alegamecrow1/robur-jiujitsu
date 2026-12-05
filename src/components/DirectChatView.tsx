@@ -9,7 +9,7 @@ interface DirectChatViewProps {
   activeConversationId: string;
   currentAthlete: AthleteProfile;
   onSelectConversation: (conversationId: string) => void;
-  onSendMessage: (conversationId: string, text: string) => void;
+  onSendMessage: (conversationId: string, text: string) => Promise<void>;
   onAddOrSwitchAccount?: () => void;
 }
 
@@ -30,6 +30,8 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [messageInput, setMessageInput] = useState('');
+  const [sending,setSending]=useState(false);
+  const [sendError,setSendError]=useState('');
   const [mobileShowThread, setMobileShowThread] = useState(true);
 
   const filteredConversations = conversations.filter(
@@ -42,11 +44,11 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({
   const activeConversation =
     conversations.find((c) => c.id === activeConversationId) || conversations[0];
 
+  const send=async(id:string,text:string)=>{if(sending)return;setSending(true);setSendError('');try{await onSendMessage(id,text);setMessageInput('')}catch{setSendError('Mensagem não enviada. Tente novamente.')}finally{setSending(false)}};
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!messageInput.trim() || !activeConversation) return;
-    onSendMessage(activeConversation.id, messageInput.trim());
-    setMessageInput('');
+    void send(activeConversation.id,messageInput.trim());
   };
 
   if (conversations.length === 0) {
@@ -308,7 +310,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({
               <button
                 key={phrase}
                 type="button"
-                onClick={() => onSendMessage(activeConversation.id, phrase)}
+                disabled={sending} onClick={() => void send(activeConversation.id, phrase)}
                 className="px-2.5 py-1 rounded bg-[#141414] hover:bg-[#238852]/25 border border-white/15 text-xs font-medium text-neutral-200 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 {phrase}

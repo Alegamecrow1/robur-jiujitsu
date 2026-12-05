@@ -387,33 +387,13 @@ export async function deleteStoryFromFirestore(storyId: string): Promise<void> {
   await deleteDoc(doc(db, 'stories', storyId));
 }
 
-export async function syncStoryToFirestore(story: StoryItem): Promise<void> {
-  const db = getDb();
-  const uid = auth.currentUser?.uid;
-  if (!db || !uid) return;
-  const path = `stories/${story.id}`;
-  try {
-    await setDoc(doc(db, 'stories', story.id), {
-      id: story.id,
-      authorUid: uid,
-      athleteId: story.athleteId,
-      athleteName: story.athleteName,
-      athleteHandle: story.athleteHandle,
-      athleteAvatar: story.athleteAvatar || '',
-      athleteBelt: story.athleteBelt,
-      athleteStripes: story.athleteStripes,
-      unit: story.unit,
-      mediaUrl: story.mediaUrl,
-      caption: story.caption,
-      timestamp: story.timestamp,
-      likesCount: Number(story.likesCount) || 0,
-      isLiked: Boolean(story.isLiked),
-      viewed: Boolean(story.viewed),
-      createdAt: new Date().toISOString(),
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
-  }
+export async function syncStoryToFirestore(story:StoryItem):Promise<StoryItem>{
+ const db=getDb(),user=auth.currentUser;if(!db||!user)throw Error('Entre novamente.');requireVerifiedGoogle(user);
+ const mediaType=story.mediaType||'photo';const mediaUrl=mediaType==='photo'?await compressPostImage(story.mediaUrl):story.mediaUrl;
+ if(mediaUrl.length>740000)throw Error('Vídeo de story muito grande. Use uma foto ou vídeo pequeno.');
+ const createdAt=new Date().toISOString();
+ await setDoc(doc(db,'stories',story.id),{id:story.id,authorUid:user.uid,athleteId:story.athleteId,athleteName:story.athleteName,athleteHandle:story.athleteHandle,athleteAvatar:story.athleteAvatar.length<=50000?story.athleteAvatar:'',athleteBelt:story.athleteBelt,athleteStripes:story.athleteStripes,unit:story.unit,mediaUrl,mediaType,caption:story.caption.slice(0,500),timestamp:story.timestamp,createdAt,publishedAt:serverTimestamp(),matStatusTag:story.matStatusTag||'',pollQuestion:story.pollQuestion||'',pollOptionA:story.pollOptionA||'',pollOptionB:story.pollOptionB||''});
+ return {...story,authorUid:user.uid,mediaUrl,createdAt};
 }
 
 export async function syncScheduleSessionToFirestore(
@@ -522,13 +502,19 @@ export function subscribeToFirestoreCollections(callbacks: {
 
   const unsubStories = onSnapshot(
     collection(db, 'stories'),
+    {includeMetadataChanges:true},
     (snapshot) => {
+      if(snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return;
       const items: StoryItem[] = [];
       snapshot.forEach((docSnap) => {
         const d = docSnap.data();
         if (d && d.id && d.athleteId) {
           items.push({
             id: d.id,
+            authorUid:d.authorUid,
+            createdAt:d.publishedAt?.toDate?.().toISOString()||d.createdAt,
+            mediaType:d.mediaType==='video'||String(d.mediaUrl).startsWith('data:video/')?'video':'photo',
+            matStatusTag:d.matStatusTag||undefined,pollQuestion:d.pollQuestion||undefined,pollOptionA:d.pollOptionA||undefined,pollOptionB:d.pollOptionB||undefined,
             athleteId: d.athleteId,
             athleteName: d.athleteName,
             athleteHandle: d.athleteHandle,

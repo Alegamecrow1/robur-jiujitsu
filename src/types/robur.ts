@@ -100,6 +100,8 @@ export interface RegisteredAthleteAccount {
 
 export interface StoryItem {
   id: string;
+  authorUid?:string;
+  createdAt?:string;
   athleteId: string;
   athleteName: string;
   athleteHandle: string;

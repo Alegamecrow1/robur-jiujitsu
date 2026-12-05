@@ -171,7 +171,7 @@ service cloud.firestore {
           "likesCount",
           "isLiked",
           "viewed",
-          "poll",
+          "poll", "mediaType", "publishedAt", "matStatusTag", "pollQuestion", "pollOptionA", "pollOptionB",
           "createdAt"
         ]) &&
         data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
@@ -378,6 +378,41 @@ service cloud.firestore {
         checkInId == request.auth.uid + "_" + resource.data.sessionId + "_" + resource.data.dateIso;
     }
 
+    function ownsAthlete(athleteId,uid) {
+      return get(/databases/$(database)/documents/athletes_public/$(athleteId)).data.uid == uid;
+    }
+    match /social_events/{eventId} {
+      allow read: if isAuthenticated();
+      function validSocial(d) {
+        return d.keys().hasOnly(["uid","athleteId","targetId","kind","value","createdAt"]) &&
+          d.uid == request.auth.uid && ownsAthlete(d.athleteId,d.uid) && d.createdAt == request.time &&
+          d.targetId is string && d.targetId.size() <= 128 && d.value is string && d.value.size() <= 1000 &&
+          ((d.kind in ["like","comment","reaction"] && exists(/databases/$(database)/documents/posts/$(d.targetId))) ||
+           (d.kind in ["story_like","story_view","story_vote"] && exists(/databases/$(database)/documents/stories/$(d.targetId)))) &&
+          (d.kind == "comment" ? d.value.size()>0 : eventId == d.uid+"_"+d.kind+"_"+d.targetId) &&
+          (d.kind != "reaction" || d.value in ["oss","fire","strength","trophy"]) &&
+          (d.kind != "story_vote" || d.value in ["A","B"]);
+      }
+      allow create: if isAuthenticated() && validSocial(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.uid == request.auth.uid && resource.data.kind != "comment" && validSocial(request.resource.data) && request.resource.data.targetId == resource.data.targetId && request.resource.data.kind == resource.data.kind;
+      allow delete: if isAuthenticated() && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+    match /saved_posts/{savedId} {
+      allow read, delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      allow create, update: if isAuthenticated() && request.resource.data.keys().hasOnly(["uid","targetId"]) &&
+        request.resource.data.uid == request.auth.uid && savedId == request.auth.uid+"_"+request.resource.data.targetId &&
+        exists(/databases/$(database)/documents/posts/$(request.resource.data.targetId));
+    }
+    match /direct_messages/{messageId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.participantUids;
+      allow create: if isAuthenticated() && request.resource.data.keys().hasOnly(["senderUid","receiverUid","senderAthleteId","receiverAthleteId","participantUids","text","createdAt"]) &&
+        request.resource.data.senderUid == request.auth.uid && request.resource.data.receiverUid != request.auth.uid &&
+        request.resource.data.participantUids == [request.auth.uid,request.resource.data.receiverUid] &&
+        ownsAthlete(request.resource.data.senderAthleteId,request.auth.uid) &&
+        ownsAthlete(request.resource.data.receiverAthleteId,request.resource.data.receiverUid) &&
+        request.resource.data.text is string && request.resource.data.text.size()>0 && request.resource.data.text.size()<=2000 && request.resource.data.createdAt == request.time;
+      allow update,delete: if false;
+    }
     match /validated_attendance/{recordId} {
       allow read: if isMasterFor(resource.data.unit) || (isAuthenticated() && resource.data.uid == request.auth.uid);
       allow create: if isAuthenticated() && isMasterFor(request.resource.data.unit) &&
