@@ -122,8 +122,30 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     try {
       await googleSignIn();
       // The App's Firebase listener restores the real profile by UID.
-    } catch {
-      setErrorMessage('Não foi possível entrar com o Google. Tente novamente; o login local foi desativado por segurança.');
+    } catch (error: unknown) {
+      const code=typeof error==='object'&&error!==null&&'code' in error?String(error.code):'';
+      switch(code){
+        case 'auth/unauthorized-domain':
+          setErrorMessage('Este endereço ('+window.location.hostname+') ainda não está autorizado no Firebase Authentication. A administração precisa adicioná-lo em Configurações → Domínios autorizados. (auth/unauthorized-domain)');
+          break;
+        case 'auth/popup-blocked':
+        case 'auth/operation-not-supported-in-this-environment':
+        case 'auth/web-storage-unsupported':
+          setErrorMessage('Abra o site diretamente no Chrome, Safari ou Edge, fora do WhatsApp/Instagram, e permita pop-ups e cookies necessários ao login. ('+code+')');
+          break;
+        case 'auth/popup-closed-by-user':
+        case 'auth/cancelled-popup-request':
+          setErrorMessage('A janela de login foi fechada ou cancelada. Toque novamente em Continuar com Google e conclua a seleção da conta. ('+code+')');
+          break;
+        case 'auth/network-request-failed':
+          setErrorMessage('Não foi possível conectar ao Google. Verifique a internet e tente novamente. ('+code+')');
+          break;
+        case 'auth/operation-not-allowed':
+          setErrorMessage('O login com Google precisa estar ativado no Firebase Authentication. Contacte a administração. ('+code+')');
+          break;
+        default:
+          setErrorMessage('Não foi possível entrar com o Google'+(code?' ('+code+')':'')+'. Abra o site no navegador Chrome ou Safari e tente novamente. Se persistir, envie o código do erro à administração.');
+      }
     } finally { setIsGoogleLoading(false); }
   };
 
