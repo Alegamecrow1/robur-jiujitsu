@@ -141,7 +141,9 @@ async function verifiedPrivileges(user: User) {
   if (!db) throw new Error('Firebase indisponível.');
   const isPrimaryAdmin = user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL;
   const role = isPrimaryAdmin ? null : await getDocFromServer(doc(db, 'admins', user.uid));
-  return { isPrimaryAdmin, isAdmin: isPrimaryAdmin || Boolean(role?.exists()) };
+  const master = isPrimaryAdmin ? null : await getDocFromServer(doc(db,'masters',user.uid)).catch(()=>null);
+  const unit=master?.data()?.unit;
+  return { isPrimaryAdmin, isAdmin: isPrimaryAdmin || Boolean(role?.exists()), masterUnit: unit==='Robur Portugal'||unit==='Sede Vila Laura - Salvador'?unit as AthleteProfile['unit']:undefined };
 }
 export async function loadAuthenticatedAthlete(user: User): Promise<AthleteProfile | null> {
   requireVerifiedGoogle(user);

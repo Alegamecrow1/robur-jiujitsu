@@ -88,6 +88,8 @@ export interface AthleteProfile {
   isAdmin?: boolean;
   /** Derived from verified Firebase identity, never from a chosen username. */
   isPrimaryAdmin?: boolean;
+  /** Verified master panel access; never derived from belt or name. */
+  masterUnit?: AcademyUnit;
 }
 
 export interface RegisteredAthleteAccount {

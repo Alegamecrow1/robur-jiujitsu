@@ -62,6 +62,7 @@ import { CreatePostModal } from './components/CreatePostModal';
 import { TatameScheduleView } from './components/TatameScheduleView';
 import { CheckInDashboard } from './components/CheckInDashboard';
 import { TrainingHistory } from './components/TrainingHistory';
+import { MasterPanel, GraduationHistory } from './components/MasterPanel';
 import { RoburBlogView } from './components/RoburBlogView';
 import { DirectChatView } from './components/DirectChatView';
 import { ProfileView } from './components/ProfileView';
@@ -170,6 +171,7 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+  const [masterPanelOpen,setMasterPanelOpen]=useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [feedUnitFilter, setFeedUnitFilter] = useState<'ALL' | AcademyUnit>('ALL');
   const [feedSearchQuery, setFeedSearchQuery] = useState<string>('');
@@ -263,6 +265,7 @@ export default function App() {
         unsubFirestore = null;
         setAuthReady(false);
         setAuthError('');
+        setMasterPanelOpen(false);
         setCurrentAthlete(null);
         setRegisteredAccounts([]);
         setConversations([]);
@@ -1491,11 +1494,14 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'profile' && (currentAthlete.isPrimaryAdmin || currentAthlete.masterUnit) && <button type="button" onClick={()=>setMasterPanelOpen(v=>!v)} className="w-full rounded-xl border border-emerald-600 bg-emerald-950/40 p-4 text-left font-bold text-emerald-200">{masterPanelOpen?'Fechar painel do mestre':'Painel exclusivo do mestre · Administração'}</button>}
+          {activeTab === 'profile' && masterPanelOpen && (currentAthlete.isPrimaryAdmin || currentAthlete.masterUnit) && <MasterPanel key={currentAthlete.id} athlete={currentAthlete} athletes={allCommunityAthletes} sessions={scheduleSessions} onInspect={handleInspectAthlete}/>}
           {activeTab === 'profile' && (
             <ProfileView
               athlete={currentAthlete}
               allPosts={posts}
               trainingHistory={<TrainingHistory key={checkInScope} athlete={currentAthlete} uid={auth.currentUser?.uid || ''} records={checkIns} sessions={scheduleSessions} status={checkInStatus} onRetry={() => setCheckInRetry(n => n + 1)} onOpenCheckIn={() => setActiveTab('tatame')} />}
+              graduationHistory={<GraduationHistory athlete={currentAthlete}/>}
               onUpdateProfile={handleUpdateCurrentAthlete}
               onToggleLike={handleToggleLike}
               onToggleSave={handleToggleSave}

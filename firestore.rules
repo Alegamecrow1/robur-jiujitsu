@@ -22,6 +22,19 @@ service cloud.firestore {
           exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
+    function isMasterFor(unit) {
+      return isSuperAdmin() || (isAuthenticated() &&
+        exists(/databases/$(database)/documents/masters/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/masters/$(request.auth.uid)).data.unit == unit);
+    }
+    match /masters/{uid} {
+      allow read: if isOwner(uid) || isSuperAdmin();
+      allow create, update: if isSuperAdmin() && request.resource.data.keys().hasOnly(["uid","unit","athleteId"]) &&
+        request.resource.data.uid == uid && isValidUnit(request.resource.data.unit) &&
+        get(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.uid == uid &&
+        get(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.unit == request.resource.data.unit;
+      allow delete: if isSuperAdmin();
+    }
     function targetIsPrincipal(uid) {
       return exists(/databases/$(database)/documents/users_private/$(uid)) &&
         get(/databases/$(database)/documents/users_private/$(uid)).data.email == "alemqsantos@gmail.com";
@@ -238,6 +251,7 @@ service cloud.firestore {
         request.resource.data.id == resource.data.id &&
         request.resource.data.uid == resource.data.uid &&
         (
+          (isMasterFor(resource.data.unit) && (isSuperAdmin() || !targetIsPrincipal(resource.data.uid)) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['belt','stripes','updatedAt'])) ||
           (isAdmin() && (isSuperAdmin() || !targetIsPrincipal(resource.data.uid)) && (request.resource.data.get("isAdmin", false) == resource.data.get("isAdmin", false) || isSuperAdmin() || (request.resource.data.get("isAdmin", false) == true && existsAfter(/databases/$(database)/documents/admins/$(resource.data.uid))))) ||
           (
             resource.data.uid == request.auth.uid &&
@@ -250,7 +264,7 @@ service cloud.firestore {
     }
 
     match /users_private/{uid} {
-      allow read: if isOwner(uid) || isAdmin();
+      allow read: if isOwner(uid) || isAdmin() || (isAuthenticated() && isMasterFor(get(/databases/$(database)/documents/athletes_public/$(resource.data.athleteId)).data.unit));
       allow create: if (isOwner(uid) || isAdmin()) &&
         isValidUserPrivate(request.resource.data) &&
         request.resource.data.uid == uid && (isAdmin() || request.resource.data.email == request.auth.token.email);
@@ -342,7 +356,7 @@ service cloud.firestore {
     }
 
     match /training_checkins/{checkInId} {
-      allow read: if sameTrainingScope(resource.data);
+      allow read: if sameTrainingScope(resource.data) || isMasterFor(resource.data.unit);
       allow create: if isAuthenticated() &&
         request.resource.data.keys().hasAll(["uid", "athleteId", "sessionId", "dateIso", "unit", "trainingClass", "createdAt"]) &&
         request.resource.data.keys().hasOnly(["uid", "athleteId", "sessionId", "dateIso", "unit", "trainingClass", "createdAt"]) &&
@@ -362,6 +376,36 @@ service cloud.firestore {
       allow delete: if isAuthenticated() &&
         resource.data.uid == request.auth.uid &&
         checkInId == request.auth.uid + "_" + resource.data.sessionId + "_" + resource.data.dateIso;
+    }
+
+    match /validated_attendance/{recordId} {
+      allow read: if isMasterFor(resource.data.unit) || (isAuthenticated() && resource.data.uid == request.auth.uid);
+      allow create: if isAuthenticated() && isMasterFor(request.resource.data.unit) &&
+        request.resource.data.keys().hasOnly(["uid","athleteId","sessionId","dateIso","unit","trainingClass","verifiedBy","verifiedAt"]) &&
+        request.resource.data.verifiedBy == request.auth.uid && request.resource.data.verifiedAt == request.time &&
+        recordId == request.resource.data.uid + "_" + request.resource.data.sessionId + "_" + request.resource.data.dateIso &&
+        get(/databases/$(database)/documents/training_checkins/$(recordId)).data.uid == request.resource.data.uid &&
+        get(/databases/$(database)/documents/training_checkins/$(recordId)).data.athleteId == request.resource.data.athleteId &&
+        get(/databases/$(database)/documents/training_checkins/$(recordId)).data.unit == request.resource.data.unit &&
+        get(/databases/$(database)/documents/training_checkins/$(recordId)).data.trainingClass == request.resource.data.trainingClass &&
+        get(/databases/$(database)/documents/training_checkins/$(recordId)).data.dateIso == request.resource.data.dateIso &&
+        get(/databases/$(database)/documents/training_checkins/$(recordId)).data.sessionId == request.resource.data.sessionId;
+      allow update: if false;
+      allow delete: if isMasterFor(resource.data.unit);
+    }
+    match /graduation_history/{eventId} {
+      allow read: if isMasterFor(resource.data.unit) || (isAuthenticated() && resource.data.uid == request.auth.uid);
+      allow create: if isMasterFor(request.resource.data.unit) &&
+        request.resource.data.keys().hasOnly(["uid","athleteId","unit","belt","stripes","dateIso","verifiedBy","createdAt"]) &&
+        request.resource.data.verifiedBy == request.auth.uid && request.resource.data.createdAt == request.time &&
+        request.resource.data.dateIso is string && request.resource.data.dateIso.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") &&
+        request.resource.data.belt is string && request.resource.data.belt.size() <= 40 &&
+        request.resource.data.stripes is int && request.resource.data.stripes >= 0 && request.resource.data.stripes <= 4 &&
+        getAfter(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.uid == request.resource.data.uid &&
+        getAfter(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.unit == request.resource.data.unit &&
+        getAfter(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.belt == request.resource.data.belt &&
+        getAfter(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.stripes == request.resource.data.stripes;
+      allow update, delete: if false;
     }
 
     match /schedule_sessions/{sessionId} {
