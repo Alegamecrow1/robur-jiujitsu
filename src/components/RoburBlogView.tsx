@@ -4,6 +4,11 @@ import { ArrowLeft, BookOpen, CalendarDays, ChevronRight, ExternalLink, Globe, I
 const SITE = 'https://roburjiujitsu.wordpress.com/';
 const API = 'https://public-api.wordpress.com/wp/v2/sites/roburjiujitsu.wordpress.com/posts';
 const API_V1 = 'https://public-api.wordpress.com/rest/v1.1/sites/roburjiujitsu.wordpress.com/posts/';
+const BLOG_REFRESH_MS = 60_000;
+const BLOG_ARCHIVE_REFRESH_MS = 15 * 60_000;
+let lastArchive: Article[] | null = null;
+let lastArchiveSync = 0;
+let lastBlogSync = 0;
 interface Article { title: string; date: string; url: string; slug?: string; author?: string; cover?: string; excerpt?: string; content?: string; }
 const FALLBACK: Article[] = [
   {
@@ -115,7 +120,7 @@ function parseV2(p: any): Article | null {
     content,cover:safeImage(p._embedded?.['wp:featuredmedia']?.[0]?.source_url)||(content?firstPhoto(content):undefined)};
 }
 async function json(url: string, signal: AbortSignal) {
-  const res = await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
+  const res = await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache'});
   if (!res.ok) throw new Error('WordPress indisponível');
   return {data:await res.json(),headers:res.headers};
 }
@@ -142,6 +147,23 @@ async function fetchArchive(signal: AbortSignal): Promise<Article[]> {
     if(!all.length)throw new Error('Sem publicações');
   }
   return Array.from(new Map(all.map(a=>[a.url,a])).values()).sort((a,b)=>b.date.localeCompare(a.date));
+}
+// Refresh only the recent posts between complete archive refreshes.
+async function fetchRecent(signal:AbortSignal):Promise<Article[]>{
+  try{
+    const {data}=await json(API_V1+'?number=30&order=DESC&order_by=date&fields=ID,URL,slug,date,title,author,excerpt,featured_image,post_thumbnail,content',signal);
+    if(!Array.isArray(data?.posts))throw Error('Resposta inválida');
+    const items=data.posts.map(parseV1).filter((a:Article|null):a is Article=>a!==null);
+    if(!items.length)throw Error('Sem publicações');
+    return items;
+  }catch(e){
+    if(signal.aborted)throw e;
+    const {data}=await json(API+'?per_page=30&orderby=date&order=desc&_embed=author,wp:featuredmedia',signal);
+    if(!Array.isArray(data))throw Error('Resposta inválida');
+    const items=data.map(parseV2).filter((a:Article|null):a is Article=>a!==null);
+    if(!items.length)throw Error('Sem publicações');
+    return items;
+  }
 }
 async function fetchArticle(article: Article,signal:AbortSignal):Promise<Article>{
   const slug=article.slug || new URL(article.url).pathname.split('/').filter(Boolean).pop();
@@ -195,8 +217,10 @@ function Cover({article,large=false}:{article:Article;large?:boolean}){
 }
 
 export function RoburBlogView() {
-  const [articles,setArticles]=useState<Article[]>(FALLBACK);
-  const [status,setStatus]=useState<'loading'|'live'|'fallback'>('loading');
+  const [articles,setArticles]=useState<Article[]>(()=>lastArchive||FALLBACK);
+  const [status,setStatus]=useState<'loading'|'live'|'fallback'>(()=>lastArchive?'live':'loading');
+  const [lastSync,setLastSync]=useState(lastBlogSync);
+  const [syncing,setSyncing]=useState(false);
   const [retry,setRetry]=useState(0);
   const [search,setSearch]=useState('');
   const [filter,setFilter]=useState('Todos');
@@ -209,10 +233,35 @@ export function RoburBlogView() {
   const top=useRef<HTMLElement|null>(null);
   const previousScroll=useRef(0);
   useEffect(()=>{
-    const c=new AbortController();let active=true;setStatus('loading');
-    const timer=window.setTimeout(()=>c.abort(),25000);
-    fetchArchive(c.signal).then(items=>{if(active){setArticles(items);setStatus('live')}}).catch(()=>{if(active)setStatus('fallback')}).finally(()=>window.clearTimeout(timer));
-    return()=>{active=false;c.abort();window.clearTimeout(timer)};
+    let active=true,controller:AbortController|null=null;
+    let timer:number|undefined;
+    const sync=async(forceArchive=false)=>{
+      if(!active||controller||!navigator.onLine)return;
+      const c=new AbortController();controller=c;setSyncing(true);
+      const full=forceArchive||!lastArchive||Date.now()-lastArchiveSync>=BLOG_ARCHIVE_REFRESH_MS;
+      timer=window.setTimeout(()=>c.abort(),25000);
+      try{
+        const result=full?await fetchArchive(c.signal):await fetchRecent(c.signal);
+        if(!active||c.signal.aborted)return;
+        // A full sync also removes articles that have been unpublished.
+        // A recent sync updates new/edited posts while preserving older articles.
+        const merged=full?result:Array.from(new Map([...(lastArchive||[]),...result].map(a=>[a.url,a])).values()).sort((a,b)=>b.date.localeCompare(a.date));
+        lastArchive=merged;if(full)lastArchiveSync=Date.now();
+        lastBlogSync=Date.now();
+        setArticles(merged);setLastSync(lastBlogSync);setStatus('live');
+      }catch{
+        if(active)setStatus('fallback');
+      }finally{
+        window.clearTimeout(timer);controller=null;if(active)setSyncing(false);
+      }
+    };
+    const refresh=()=>{if(document.visibilityState==='visible')void sync()};
+    void sync(retry>0);
+    const interval=window.setInterval(refresh,BLOG_REFRESH_MS);
+    window.addEventListener('online',refresh);
+    window.addEventListener('focus',refresh);
+    document.addEventListener('visibilitychange',refresh);
+    return()=>{active=false;controller?.abort();window.clearTimeout(timer);window.clearInterval(interval);window.removeEventListener('online',refresh);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)};
   },[retry]);
   useEffect(()=>{
     if(!selected)return;
@@ -258,8 +307,9 @@ export function RoburBlogView() {
     <header className="rounded-3xl border border-emerald-800/60 bg-gradient-to-br from-[#1b452f] via-[#101b15] to-[#0b0e0c] p-5 sm:p-7">
       <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold tracking-[0.22em] uppercase text-emerald-300">Glória e Brio · Robur</p><h1 className="mt-2 text-3xl sm:text-4xl font-black tracking-tight">Blog oficial</h1><p className="mt-2 text-sm text-neutral-300">Histórias, conquistas e notícias da nossa comunidade.</p></div><BookOpen size={32} className="text-emerald-300 shrink-0"/></div>
     </header>
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-400"><span className="flex items-center gap-2"><Globe size={15} className="text-emerald-400"/>{status==='live'?articles.length+' publicações oficiais':status==='loading'?'Buscando publicações oficiais…':'Arquivo de publicações'}</span><button type="button" disabled={status==='loading'} onClick={()=>setRetry(x=>x+1)} className="flex items-center gap-1.5 px-2 py-1 text-emerald-300 disabled:opacity-50"><RefreshCw size={14} className={status==='loading'?'animate-spin':''}/> Atualizar</button></div>
-    {status==='fallback'&&<p role="status" className="text-xs rounded-xl border border-white/10 bg-white/5 p-3 text-neutral-300">Não foi possível sincronizar o arquivo inteiro. Abra um artigo para tentar carregar o conteúdo original ou atualize a lista.</p>}
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-400"><span className="flex items-center gap-2"><Globe size={15} className="text-emerald-400"/>{status==='live'?articles.length+' publicações oficiais':status==='loading'?'Buscando publicações oficiais…':'Arquivo de publicações'}</span><button type="button" disabled={syncing} onClick={()=>setRetry(x=>x+1)} className="flex items-center gap-1.5 px-2 py-1 text-emerald-300 disabled:opacity-50"><RefreshCw size={14} className={syncing?'animate-spin':''}/> {syncing?'Sincronizando…':'Atualizar agora'}</button></div>
+    <p className="text-xs text-neutral-400">Sincronização automática com o WordPress a cada minuto enquanto o blog estiver aberto.{lastSync?' Última atualização: '+new Date(lastSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}</p>
+    {status==='fallback'&&<p role="status" className="text-xs rounded-xl border border-white/10 bg-white/5 p-3 text-neutral-300">WordPress temporariamente indisponível. Mostrando as publicações disponíveis; a sincronização será tentada novamente automaticamente.</p>}
     <div className="relative"><Search className="absolute left-3 top-3.5 text-neutral-400" size={19}/><input value={search} onChange={e=>{setSearch(e.target.value);setLimit(12)}} placeholder="Buscar artigos..." aria-label="Buscar publicações" className="w-full rounded-xl border border-white/10 bg-[#111712] pl-10 pr-4 py-3 text-sm outline-none focus:border-emerald-500"/></div>
     <div className="flex flex-wrap gap-2">{['Todos','Notícias','Campeonatos','Graduações','Ações sociais'].map(c=><button type="button" key={c} aria-pressed={filter===c} onClick={()=>{setFilter(c);setLimit(12)}} className={'rounded-full border px-3 py-2 text-xs font-bold '+(filter===c?'bg-emerald-700 border-emerald-500':'bg-[#111712] border-white/10 text-neutral-300')}>{c}</button>)}</div>
     {feature&&<button type="button" onClick={()=>open(feature)} className="text-left w-full overflow-hidden rounded-2xl border border-emerald-800/70 bg-[#111b14] hover:border-emerald-400 transition-colors"><Cover article={feature} large/><div className="p-5"><p className="text-xs uppercase tracking-widest font-bold text-emerald-300">Em destaque</p><p className="mt-2 text-xs text-neutral-400">{dateLabel(feature.date)}</p><h2 className="mt-2 text-xl sm:text-2xl font-black">{feature.title}</h2>{feature.excerpt&&<p className="mt-2 text-sm text-neutral-300 line-clamp-3">{feature.excerpt}</p>}<span className="mt-4 flex items-center gap-2 text-sm font-bold text-emerald-300">Ler artigo <ChevronRight size={18}/></span></div></button>}
