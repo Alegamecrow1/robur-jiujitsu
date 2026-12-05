@@ -319,6 +319,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({
           </div>
 
           {/* Message Input Form */}
+          {sendError&&<p role="alert" className="px-4 py-2 text-xs text-rose-300">{sendError}</p>}
           <form
             onSubmit={handleSubmit}
             className="p-3.5 bg-[#141414] border-t border-white/15 flex items-center gap-2"
@@ -326,6 +327,8 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({
             <input
               type="text"
               value={messageInput}
+              maxLength={2000}
+              disabled={sending}
               onChange={(e) => setMessageInput(e.target.value)}
               placeholder={`Enviar mensagem para @${activeConversation.participant.handle}...`}
               aria-label="Escrever mensagem no Direct"
@@ -336,7 +339,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({
               className="robur-btn-glow min-h-[40px] inline-flex items-center gap-1.5 rounded-md bg-[#238852] hover:bg-[#165B36] px-4 py-2.5 text-xs font-semibold text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
               <Send className="h-3.5 w-3.5" />
-              <span>Enviar</span>
+              <span>{sending?'Enviando…':'Enviar'}</span>
             </button>
           </form>
         </div>

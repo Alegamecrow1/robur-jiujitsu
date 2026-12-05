@@ -550,7 +550,9 @@ export default function App() {
       isLiked: false,
       likedByHandles: [],
     };
+    const authorUid=auth.currentUser?.uid;
     const saved=await syncStoryToFirestore(newStory);
+    if(auth.currentUser?.uid!==authorUid)return;
     setStories(prev=>[saved,...prev.filter(s=>s.id!==saved.id)]);
     pushActivity(
       currentAthlete,
@@ -572,7 +574,7 @@ export default function App() {
       accent: '#238852',
     });
 
-    handlePublishStory({
+    void runSocial(()=>handlePublishStory({
       athleteId: currentAthlete.id,
       athleteName: currentAthlete.name.split(' ')[0],
       athleteHandle: currentAthlete.handle,
@@ -590,7 +592,7 @@ export default function App() {
       pollOptionB: 'Já confirmado 🔥',
       pollVotesA: 1,
       pollVotesB: 0,
-    });
+    }));
   };
 
   const handleMarkStoryViewed=(id:string)=>{if(!stories.find(s=>s.id===id)?.viewed)void runSocial(()=>socialEvent(currentAthlete,id,'story_view'));};

@@ -299,6 +299,7 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() &&
         isValidStory(request.resource.data) &&
+        (!("publishedAt" in request.resource.data) || request.resource.data.publishedAt == request.time) &&
         request.resource.data.id == storyId &&
         request.resource.data.authorUid == request.auth.uid &&
         exists(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)) &&

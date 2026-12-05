@@ -29,7 +29,7 @@ interface StoriesBarProps {
   stories: StoryItem[];
   currentAthlete: AthleteProfile;
   onUpdateMatStatus: (newStatus: string) => void;
-  onPublishStory: (newStory: Omit<StoryItem, 'id' | 'timestamp' | 'viewed'>) => void;
+  onPublishStory: (newStory: Omit<StoryItem, 'id' | 'timestamp' | 'viewed'>) => Promise<void>;
   onMarkStoryViewed: (storyId: string) => void;
   onToggleStoryLike: (storyId: string) => void;
   onVoteStoryPoll: (storyId: string, choice: 'A' | 'B') => void;
@@ -240,6 +240,7 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
   const [pollOptionA, setPollOptionA] = useState('Sim, confirmado 🥋');
   const [pollOptionB, setPollOptionB] = useState('Já no aquecimento 🔥');
   const [creatorError, setCreatorError] = useState<string | null>(null);
+  const [publishingStory,setPublishingStory]=useState(false);
 
   // Quick Status Dropdown State
   const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
@@ -386,7 +387,8 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
   };
 
   // 1-Click Instant Story from Current Status
-  const handleInstantStoryFromStatus = (statusText: string) => {
+  const handleInstantStoryFromStatus = async (statusText: string) => {
+    if(publishingStory)return;
     onUpdateMatStatus(statusText);
     const cardUrl = generateVerticalStoryCardDataUrl({
       athleteName: currentAthlete.name,
@@ -402,7 +404,8 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
     });
 
     if (cardUrl) {
-      onPublishStory({
+      setPublishingStory(true);
+      try{await onPublishStory({
         athleteId: currentAthlete.id,
         athleteName: currentAthlete.name.split(' ')[0],
         athleteHandle: currentAthlete.handle,
@@ -420,7 +423,7 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
         pollOptionB: 'Já confirmado 🔥',
         pollVotesA: 1,
         pollVotesB: 0,
-      });
+      });}catch(e){window.alert(e instanceof Error?e.message:'Não foi possível publicar o story.');}finally{setPublishingStory(false);}
     }
   };
 
@@ -429,6 +432,7 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
     if (!file) return;
     setCreatorError(null);
     const isVideo = file.type.startsWith('video/');
+    if(file.size>(isVideo?500*1024:10*1024*1024)){setCreatorError(isVideo?'Vídeos de story até 500 KB no plano gratuito.':'Fotos até 10 MB.');return;}
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -439,8 +443,9 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const handleCreateCustomStorySubmit = (e: React.FormEvent) => {
+  const handleCreateCustomStorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(publishingStory)return;
     setCreatorError(null);
 
     const activeTheme =
@@ -470,7 +475,8 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
       return;
     }
 
-    onPublishStory({
+    setPublishingStory(true);
+    try{await onPublishStory({
       athleteId: currentAthlete.id,
       athleteName: currentAthlete.name.split(' ')[0],
       athleteHandle: currentAthlete.handle,
@@ -500,6 +506,7 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
     setIsCreatorOpen(false);
     setUploadedMediaUrl('');
     setStoryCaption('');
+    }catch(e){setCreatorError(e instanceof Error?e.message:'Não foi possível publicar o story.');}finally{setPublishingStory(false);}
   };
 
   return (
@@ -996,7 +1003,7 @@ export const StoriesBar: React.FC<StoriesBarProps> = ({
                     className="robur-btn-glow min-h-[38px] inline-flex items-center gap-1.5 px-5 py-2 rounded-md bg-[#238852] hover:bg-[#165B36] text-xs font-bold text-white transition-all cursor-pointer"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>Publicar no Teu Story 24h</span>
+                    <span>{publishingStory?'Salvando no Firebase…':'Publicar no Teu Story 24h'}</span>
                   </button>
                 </div>
               </form>
