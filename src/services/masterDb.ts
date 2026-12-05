@@ -10,6 +10,7 @@ function context(){const db=getDb(),user=auth.currentUser;if(!db||!user||!user.e
 export async function masterGrant(athleteId:string,unit:AcademyUnit,grant:boolean){
  const {db}=context();const p=(await getDocFromServer(doc(db,'athletes_public',athleteId))).data();
  if(!p||p.unit!==unit)throw Error('Atleta ou sede inválida.');
+ if(grant&&p.belt!=='Preta')throw Error('Somente faixas-pretas podem receber acesso.');
  const ref=doc(db,'masters',p.uid);
  if(grant)await setDoc(ref,{uid:p.uid,athleteId,unit});else await deleteDoc(ref);
 }
@@ -38,6 +39,9 @@ export async function recordGraduation(a:AthleteProfile,belt:BeltColor,stripes:B
  if(!beltsForBirthDate(privateData?.birthDate||'',getAcademyClock(a.unit)).includes(belt))throw Error('Faixa incompatível com a idade ou nascimento não cadastrado.');
  if(!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)||dateIso>formatLocalDateIso(getAcademyClock(a.unit)))throw Error('Data inválida.');
  const batch=writeBatch(db);batch.update(ref,{belt,stripes,updatedAt:new Date().toISOString()});
- batch.set(doc(collection(db,'graduation_history')),{uid:p.uid,athleteId:a.id,unit:a.unit,belt,stripes,dateIso,verifiedBy:user.uid,createdAt:serverTimestamp()});await batch.commit();
+ const event=doc(collection(db,'graduation_history'));
+ batch.set(event,{uid:p.uid,athleteId:a.id,unit:a.unit,belt,stripes,dateIso,verifiedBy:user.uid,createdAt:serverTimestamp()});
+ if(belt==='Preta'&&p.uid!==user.uid)batch.set(doc(db,'masters',p.uid),{uid:p.uid,athleteId:a.id,unit:a.unit,graduationId:event.id});
+ await batch.commit();
 }
 export async function ownGraduations(){const {db,user}=context();const snap=await getDocsFromServer(query(collection(db,'graduation_history'),where('uid','==',user.uid)));return snap.docs.map(d=>({...d.data(),id:d.id}) as Graduation).sort((a,b)=>b.dateIso.localeCompare(a.dateIso));}

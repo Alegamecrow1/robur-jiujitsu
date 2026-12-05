@@ -454,8 +454,9 @@ export default function App() {
   // Handlers for authenticated user
   const handleUpdateCurrentAthlete = (updated: AthleteProfile) => {
     if (updated.id !== currentAthlete.id) return;
+    if(currentAthlete.masterUnit&&!currentAthlete.isPrimaryAdmin&&(updated.belt!==currentAthlete.belt||updated.stripes!==currentAthlete.stripes))return;
     if (updated.belt !== currentAthlete.belt && !beltsForBirthDate(currentAthlete.birthDate || '', getAcademyClock(currentAthlete.unit)).includes(updated.belt)) return;
-    updated = { ...updated, trainingClass: currentAthlete.trainingClass, preferredSessionId: currentAthlete.preferredSessionId, turmaCategory: currentAthlete.turmaCategory, ageCategory: currentAthlete.ageCategory, birthDate: currentAthlete.birthDate, email: currentAthlete.email, isAdmin: currentAthlete.isAdmin, isPrimaryAdmin: currentAthlete.isPrimaryAdmin, isGmailVerified: true };
+    updated = { ...updated, trainingClass: currentAthlete.trainingClass, preferredSessionId: currentAthlete.preferredSessionId, turmaCategory: currentAthlete.turmaCategory, ageCategory: currentAthlete.ageCategory, birthDate: currentAthlete.birthDate, email: currentAthlete.email, isAdmin: currentAthlete.isAdmin, isPrimaryAdmin: currentAthlete.isPrimaryAdmin, masterUnit:currentAthlete.masterUnit, isGmailVerified: true };
     setCurrentAthlete(updated);
     setRegisteredAccounts((prev) =>
       prev.map((acc) =>
@@ -1410,7 +1411,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'profile' && (currentAthlete.isPrimaryAdmin || currentAthlete.masterUnit) && <button type="button" onClick={()=>setMasterPanelOpen(v=>!v)} className="w-full rounded-xl border border-emerald-600 bg-emerald-950/40 p-4 text-left font-bold text-emerald-200">{masterPanelOpen?'Fechar painel do mestre':'Painel exclusivo do mestre · Administração'}</button>}
+          {activeTab === 'profile' && (currentAthlete.isPrimaryAdmin || currentAthlete.masterUnit) && <button type="button" onClick={()=>setMasterPanelOpen(v=>!v)} className="w-full rounded-xl border border-emerald-600 bg-emerald-950/40 p-4 text-left font-bold text-emerald-200">{masterPanelOpen?'Fechar painel':'Painel administrativo · Faixas-pretas'}</button>}
           {activeTab === 'profile' && masterPanelOpen && (currentAthlete.isPrimaryAdmin || currentAthlete.masterUnit) && <MasterPanel key={currentAthlete.id} athlete={currentAthlete} athletes={allCommunityAthletes} sessions={scheduleSessions} onInspect={handleInspectAthlete}/>}
           {activeTab === 'profile' && (
             <ProfileView

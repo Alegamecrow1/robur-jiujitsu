@@ -370,6 +370,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   </label>
                   <select
                     id="edit-athlete-belt"
+                    disabled={!!athlete.masterUnit&&!athlete.isPrimaryAdmin}
                     value={editBelt}
                     onChange={(e) => setEditBelt(e.target.value as BeltColor)}
                     className="w-full rounded bg-[#141414] border border-white/15 px-3 py-2 text-xs text-white focus:border-[#238852] focus:outline-none"
@@ -400,6 +401,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   </label>
                   <select
                     id="edit-athlete-stripes"
+                    disabled={!!athlete.masterUnit&&!athlete.isPrimaryAdmin}
                     value={editStripes}
                     onChange={(e) =>
                       setEditStripes(Number(e.target.value) as BeltStripes)

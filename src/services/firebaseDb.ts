@@ -142,8 +142,11 @@ async function verifiedPrivileges(user: User) {
   const isPrimaryAdmin = user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL;
   const role = isPrimaryAdmin ? null : await getDocFromServer(doc(db, 'admins', user.uid));
   const master = isPrimaryAdmin ? null : await getDocFromServer(doc(db,'masters',user.uid)).catch(()=>null);
-  const unit=master?.data()?.unit;
-  return { isPrimaryAdmin, isAdmin: isPrimaryAdmin || Boolean(role?.exists()), masterUnit: unit==='Robur Portugal'||unit==='Sede Vila Laura - Salvador'?unit as AthleteProfile['unit']:undefined };
+  const grant=master?.data();
+  const unit=grant?.unit;
+  const profile=typeof grant?.athleteId==='string'?await getDocFromServer(doc(db,'athletes_public',grant.athleteId)).catch(()=>null):null;
+  const verified=grant?.uid===user.uid && profile?.data()?.uid===user.uid && profile?.data()?.unit===unit && profile?.data()?.belt==='Preta';
+  return { isPrimaryAdmin, isAdmin: isPrimaryAdmin || Boolean(role?.exists()), masterUnit: verified&&(unit==='Robur Portugal'||unit==='Sede Vila Laura - Salvador')?unit as AthleteProfile['unit']:undefined };
 }
 export async function loadAuthenticatedAthlete(user: User): Promise<AthleteProfile | null> {
   requireVerifiedGoogle(user);

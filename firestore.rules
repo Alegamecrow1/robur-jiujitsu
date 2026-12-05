@@ -22,18 +22,35 @@ service cloud.firestore {
           exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
+    function hasVerifiedBlackBelt(unit) {
+      let grant = get(/databases/$(database)/documents/masters/$(request.auth.uid)).data;
+      let profile = get(/databases/$(database)/documents/athletes_public/$(grant.athleteId)).data;
+      return grant.uid == request.auth.uid && grant.unit == unit &&
+        profile.uid == request.auth.uid && profile.unit == unit && profile.belt == "Preta";
+    }
     function isMasterFor(unit) {
       return isSuperAdmin() || (isAuthenticated() &&
         exists(/databases/$(database)/documents/masters/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/masters/$(request.auth.uid)).data.unit == unit);
+        hasVerifiedBlackBelt(unit));
     }
     match /masters/{uid} {
       allow read: if isOwner(uid) || isSuperAdmin();
-      allow create, update: if isSuperAdmin() && request.resource.data.keys().hasOnly(["uid","unit","athleteId"]) &&
+      function officialBlackBeltPromotion(d) {
+        let g = getAfter(/databases/$(database)/documents/graduation_history/$(d.graduationId)).data;
+        return isMasterFor(d.unit) && uid != request.auth.uid &&
+          g.uid == uid && g.athleteId == d.athleteId && g.unit == d.unit &&
+          g.belt == "Preta" && g.verifiedBy == request.auth.uid && g.createdAt == request.time;
+      }
+      allow create, update: if isAuthenticated() &&
+        request.resource.data.keys().hasOnly(["uid","unit","athleteId","graduationId"]) &&
         request.resource.data.uid == uid && isValidUnit(request.resource.data.unit) &&
-        get(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.uid == uid &&
-        get(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.unit == request.resource.data.unit;
-      allow delete: if isSuperAdmin();
+        getAfter(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.uid == uid &&
+        getAfter(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.unit == request.resource.data.unit &&
+        getAfter(/databases/$(database)/documents/athletes_public/$(request.resource.data.athleteId)).data.belt == "Preta" &&
+        (isSuperAdmin() || ("graduationId" in request.resource.data && officialBlackBeltPromotion(request.resource.data)));
+      allow delete: if isSuperAdmin() || (isAuthenticated() && uid != request.auth.uid &&
+        isMasterFor(resource.data.unit) &&
+        getAfter(/databases/$(database)/documents/athletes_public/$(resource.data.athleteId)).data.belt != "Preta");
     }
     function targetIsPrincipal(uid) {
       return exists(/databases/$(database)/documents/users_private/$(uid)) &&
@@ -250,6 +267,9 @@ service cloud.firestore {
         isValidAthletePublic(request.resource.data) &&
         request.resource.data.id == resource.data.id &&
         request.resource.data.uid == resource.data.uid &&
+        (isSuperAdmin() || resource.data.uid != request.auth.uid ||
+          !exists(/databases/$(database)/documents/masters/$(request.auth.uid)) ||
+          (request.resource.data.belt == resource.data.belt && request.resource.data.stripes == resource.data.stripes)) &&
         (
           (isMasterFor(resource.data.unit) && (isSuperAdmin() || !targetIsPrincipal(resource.data.uid)) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['belt','stripes','updatedAt'])) ||
           (isAdmin() && (isSuperAdmin() || !targetIsPrincipal(resource.data.uid)) && (request.resource.data.get("isAdmin", false) == resource.data.get("isAdmin", false) || isSuperAdmin() || (request.resource.data.get("isAdmin", false) == true && existsAfter(/databases/$(database)/documents/admins/$(resource.data.uid))))) ||
