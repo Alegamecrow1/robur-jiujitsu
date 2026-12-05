@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
   signInWithPopup,
+  signInWithCredential,
   GoogleAuthProvider,
   onAuthStateChanged,
   User,
@@ -38,12 +39,35 @@ export const initAuth = (
   });
 };
 
+interface NativeGoogleBridge {
+  postMessage: (message:string) => void;
+  onmessage: ((event:{data:string}) => void) | null;
+}
+function requestNativeGoogleId(bridge:NativeGoogleBridge):Promise<string> {
+  return new Promise((resolve,reject)=>{
+    const finish=()=>{window.clearTimeout(timer);bridge.onmessage=null;};
+    const timer=window.setTimeout(()=>{finish();reject(Object.assign(new Error('Tempo de login esgotado.'),{code:'auth/native-timeout'}))},120000);
+    bridge.onmessage=event=>{
+      finish();
+      try {
+        const reply=JSON.parse(event.data);
+        if(typeof reply.idToken==='string'&&reply.idToken.length>0)resolve(reply.idToken);
+        else reject(Object.assign(new Error('Não foi possível autenticar pelo Google no Android.'),{code:reply.code||'auth/native-google-failed'}));
+      } catch {reject(Object.assign(new Error('Resposta inválida do Android.'),{code:'auth/native-google-failed'}));}
+    };
+    try {bridge.postMessage('signIn');}catch(e){finish();reject(e);}
+  });
+}
+
 export const googleSignIn = async (): Promise<{
   user: User;
   accessToken: string | null;
 } | null> => {
   try {
-    const result = await signInWithPopup(auth, provider);
+    const native = (window as Window & {RoburAndroid?: NativeGoogleBridge}).RoburAndroid;
+    const result = native
+      ? await signInWithCredential(auth, GoogleAuthProvider.credential(await requestNativeGoogleId(native)))
+      : await signInWithPopup(auth, provider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!result.user.emailVerified || !result.user.email) {
       await auth.signOut();
@@ -64,6 +88,7 @@ export const getAccessToken = async (): Promise<string | null> => {
 export const logoutGoogle = async () => {
   try {
     await auth.signOut();
+    (window as Window & {RoburAndroid?: NativeGoogleBridge}).RoburAndroid?.postMessage('signOut');
   } finally {
     cachedAccessToken = null;
   }

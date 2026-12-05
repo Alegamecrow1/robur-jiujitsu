@@ -6,7 +6,7 @@ on:
     paths:
       - 'android/**'
       - '.github/workflows/android-apk.yml'
-      - 'public/assets/aistudio/erasebg-transformed_4b20b195.png'
+      - 'src/services/gmailAuth.ts'
 permissions:
   contents: read
 jobs:
@@ -14,35 +14,48 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build signed APK
-        shell: bash
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build complete local web interface
         run: |
-          set -euo pipefail
+          npm install --no-audit --no-fund
+          npm run build
+          test -s dist/index.html
+          test -s dist/assets/aistudio/erasebg-transformed_4b20b195.png
+          mkdir -p android/generated/res/drawable-nodpi
+          cp public/assets/aistudio/erasebg-transformed_4b20b195.png android/generated/res/drawable-nodpi/ic_robur.png
+      - name: Compile local Android application
+        run: |
+          gradle -p android assembleDebug --no-daemon --stacktrace
+          mkdir -p output
+          APK=$(find android/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -type f -print -quit)
+          test -n "$APK"
+          cp "$APK" output/Robur-Jiu-Jitsu-Local.apk
+          python3 - <<'PY'
+          import zipfile
+          p='output/Robur-Jiu-Jitsu-Local.apk'
+          with zipfile.ZipFile(p) as z:
+              names=z.namelist()
+              assert 'assets/index.html' in names
+              assert any(n.startswith('assets/assets/') and n.endswith('.js') for n in names)
+              assert any(n.startswith('assets/assets/') and n.endswith('.css') for n in names)
+              assert 'assets/assets/aistudio/erasebg-transformed_4b20b195.png' in names
+              print('Local APK assets verified:',sum(n.startswith('assets/') for n in names))
+          PY
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
-          if [[ ! -f "$SDK/platforms/android-35/android.jar" || ! -x "$SDK/build-tools/35.0.0/aapt2" ]]; then
-            MANAGER=$(find "$SDK/cmdline-tools" -path "*/bin/sdkmanager" -type f | head -n 1)
-            "$MANAGER" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0"
-          fi
-          TOOLS="$SDK/build-tools/35.0.0"
-          JAR="$SDK/platforms/android-35/android.jar"
-          mkdir -p build-android/res/drawable-nodpi build-android/generated build-android/classes build-android/dex output
-          cp public/assets/aistudio/erasebg-transformed_4b20b195.png build-android/res/drawable-nodpi/ic_robur.png
-          "$TOOLS/aapt2" compile --dir build-android/res -o build-android/resources.zip
-          "$TOOLS/aapt2" link -I "$JAR" --manifest android/AndroidManifest.xml --java build-android/generated -o build-android/unsigned.apk build-android/resources.zip
-          javac -source 8 -target 8 -classpath "$JAR" -d build-android/classes $(find android/src build-android/generated -name '*.java')
-          "$TOOLS/d8" --lib "$JAR" --min-api 23 --output build-android/dex $(find build-android/classes -name '*.class')
-          zip -j build-android/unsigned.apk build-android/dex/classes.dex
-          "$TOOLS/zipalign" -p -f 4 build-android/unsigned.apk build-android/aligned.apk
-          keytool -genkeypair -keystore build-android/robur-test.jks -storepass android -keypass android -alias robur-test -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Robur Jiu-Jitsu Test"
-          "$TOOLS/apksigner" sign --ks build-android/robur-test.jks --ks-key-alias robur-test --ks-pass pass:android --key-pass pass:android --out output/Robur-Jiu-Jitsu.apk build-android/aligned.apk
-          "$TOOLS/apksigner" verify --verbose --print-certs output/Robur-Jiu-Jitsu.apk
-          "$TOOLS/aapt2" dump badging output/Robur-Jiu-Jitsu.apk
+          "$SDK/build-tools/35.0.0/apksigner" verify --verbose --print-certs output/Robur-Jiu-Jitsu-Local.apk | tee output/Certificado-Android.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Robur-Jiu-Jitsu-Android
-          path: output/Robur-Jiu-Jitsu.apk
+          name: Robur-Android-Local
+          path: output/
           if-no-files-found: error
